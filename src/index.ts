@@ -6,6 +6,7 @@ import { type Business, findBusiness, purgeExpired, TenantRepo } from "./db/tena
 import { Scheduling } from "./domain/scheduling.ts";
 import type { Env } from "./env.ts";
 import { logError } from "./log.ts";
+import { Greetings } from "./nlu/greeting.ts";
 import type { LanguageModel } from "./nlu/types.ts";
 import { Messenger } from "./telegram/messenger.ts";
 import { workerFetch } from "./http.ts";
@@ -19,6 +20,8 @@ export interface Overrides {
   now?: number;
   model?: LanguageModel | null;
   telegramFetch?: typeof fetch;
+  /** куда складывать отложенную работу; в Workers это waitUntil */
+  defer?: (work: Promise<unknown>) => void;
 }
 
 async function sameSecret(a: string, b: string): Promise<boolean> {
@@ -73,6 +76,8 @@ export function createApp(overrides: Overrides = {}): Hono<{ Bindings: Env }> {
           scheduling: new Scheduling(repo, business, now),
           telegram: new Messenger(api),
           model: overrides.model,
+          greetings: new Greetings(env, businessId, now, overrides.model),
+          defer: overrides.defer ?? ((work) => c.executionCtx.waitUntil(work)),
           now,
         }),
       );

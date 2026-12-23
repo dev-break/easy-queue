@@ -2,6 +2,8 @@ import { Api, GrammyError } from "grammy";
 import type { BotFullInfo } from "grammy/types";
 import type { Env } from "../env.ts";
 import { workerFetch } from "../http.ts";
+import type { GreetingTexts } from "../nlu/greeting.ts";
+import { LOCALES, type Locale } from "../nlu/types.ts";
 import { readSecret, secretStatement } from "../secrets.ts";
 
 export const businessCacheKey = (id: string) => `business:${id}`;
@@ -57,12 +59,6 @@ export async function connectBot(
   ]);
   await env.KV.put(botCacheKey(token), JSON.stringify(bot), { expirationTtl: BOT_INFO_CACHE_SECONDS });
 
-  await api
-    .setMyCommands([
-      { command: "menu", description: "Меню / Мәзір / Menyu / Menu" },
-      { command: "lang", description: "Язык / Тіл / Til / Language" },
-    ])
-    .catch(() => undefined);
   if (previous && previous.split(":")[0] !== token.split(":")[0]) {
     await telegramApi(env, previous, doFetch).deleteWebhook().catch(() => undefined);
   }
@@ -94,4 +90,30 @@ export async function webhookStatus(env: Env, businessId: string, origin: string
   } catch {
     return { ok: false, pending: 0, last_error: "Telegram не отвечает или отозвал токен", last_error_at: null };
   }
+}
+
+const COMMANDS: Record<Locale, [menu: string, lang: string]> = {
+  ru: ["Меню", "Сменить язык"],
+  kk: ["Мәзір", "Тілді өзгерту"],
+  uz: ["Menyu", "Tilni o‘zgartirish"],
+  en: ["Menu", "Change language"],
+};
+
+/** Команды и описание бота на языке клиента. Описание видно ещё до кнопки «Старт». Сбой ничему не мешает. */
+export async function publishProfile(env: Env, businessId: string, greeting: GreetingTexts | null, doFetch?: typeof fetch): Promise<void> {
+  const token = await readSecret(env, businessId, "bot_token");
+  if (!token) return;
+  const api = telegramApi(env, token, doFetch);
+  const row = await env.DB.prepare("SELECT default_locale FROM businesses WHERE id = ?").bind(businessId).first<{ default_locale: Locale }>();
+  const calls = [undefined, ...LOCALES].flatMap((code) => {
+    const locale = code ?? row!.default_locale;
+    const [menu, lang] = COMMANDS[locale];
+    const other = code && { language_code: code };
+    const text = greeting?.[locale];
+    return [
+      () => api.setMyCommands([{ command: "menu", description: menu }, { command: "lang", description: lang }], other),
+      ...(text ? [() => api.setMyDescription(text.slice(0, 512), other)] : []),
+    ];
+  });
+  for (const call of calls) await call().catch(() => undefined);
 }

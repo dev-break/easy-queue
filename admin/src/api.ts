@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fromServer, tr } from "./i18n.ts";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -19,12 +20,12 @@ export async function api<T>(path: string, method = "GET", body?: unknown): Prom
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
   } catch {
-    throw new ApiError(0, "Нет связи с сервером");
+    throw new ApiError(0, tr("Нет связи с сервером"));
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (response.status === 401 && path !== "/session") window.dispatchEvent(new Event("eq:signed-out"));
-    throw new ApiError(response.status, data.error ?? `Ошибка ${response.status}`, data.fields);
+    throw new ApiError(response.status, data.error ? fromServer(data.error) : tr("Ошибка {0}", response.status), Object.fromEntries(Object.entries<string>(data.fields ?? {}).map(([k, v]) => [k, fromServer(v)])));
   }
   return data as T;
 }

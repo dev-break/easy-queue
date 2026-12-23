@@ -1,5 +1,6 @@
 import { Search } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { tr } from "./i18n.ts";
 
 export interface Command { id: string; title: string; group: string; icon: ReactNode; run: () => void }
 
@@ -21,11 +22,11 @@ export function Palette({ commands, onClose }: { commands: Command[]; onClose: (
   const run = (c: Command | undefined) => { if (c) { onClose(); c.run(); } };
 
   return (
-    <dialog ref={dialog} className="palette" aria-label="Быстрый переход" onCancel={(e) => { e.preventDefault(); onClose(); }}
+    <dialog ref={dialog} className="palette" aria-label={tr("Быстрый переход")} onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === dialog.current) onClose(); }}>
       <div className="palette-input">
         <Search size={20} />
-        <input autoFocus value={query} placeholder="Раздел, организация или действие" aria-label="Поиск" role="combobox" aria-expanded aria-controls="palette-list"
+        <input autoFocus value={query} placeholder={tr("Раздел, организация или действие")} aria-label={tr("Поиск")} role="combobox" aria-expanded aria-controls="palette-list"
           aria-activedescendant={found[active] ? `cmd-${found[active].id}` : undefined}
           onChange={(e) => { setQuery(e.target.value); setIndex(0); }}
           onKeyDown={(e) => {
@@ -35,7 +36,7 @@ export function Palette({ commands, onClose }: { commands: Command[]; onClose: (
           }} />
       </div>
       <ul ref={list} id="palette-list" role="listbox">
-        {found.length === 0 && <li className="none">Ничего не нашлось</li>}
+        {found.length === 0 && <li className="none">{tr("Ничего не нашлось")}</li>}
         {found.map((c, i) => (
           <li key={c.id} id={`cmd-${c.id}`} role="option" aria-selected={i === active} onPointerMove={() => setIndex(i)} onClick={() => run(c)}>
             {c.icon}{c.title}<small>{c.group}</small>

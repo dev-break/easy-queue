@@ -1,7 +1,8 @@
 import { Check, CircleCheck, LoaderCircle, type LucideIcon, TriangleAlert, X } from "lucide-react";
 import { Component, createContext, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "./api.ts";
-import { Motif } from "./Ornament.tsx";
+import { Outline } from "./Logo.tsx";
+import { tr } from "./i18n.ts";
 
 // --- Поля ---
 
@@ -120,7 +121,7 @@ export function Dialog(props: { title: string; onClose: () => void; children: Re
     <dialog ref={ref} className={props.wide ? "wide" : ""} aria-labelledby={titleId} onCancel={(e) => { e.preventDefault(); props.onClose(); }}>
       <header>
         <h2 id={titleId}>{props.title}</h2>
-        <button type="button" className="icon" aria-label="Закрыть" onClick={props.onClose}><X size={20} /></button>
+        <button type="button" className="icon" aria-label={tr("Закрыть")} onClick={props.onClose}><X size={20} /></button>
       </header>
       {props.children}
     </dialog>
@@ -133,7 +134,7 @@ export function Confirm(props: { title: string; children: ReactNode; action: str
     <Dialog title={props.title} onClose={props.onClose}>
       <div className="dialog-body">{props.children}{error && <p className="error-text" role="alert">{error}</p>}</div>
       <footer>
-        <button type="button" onClick={props.onClose}>Не менять</button>
+        <button type="button" onClick={props.onClose}>{tr("Не менять")}</button>
         <button type="button" className="solid-danger" disabled={busy} onClick={() => submit(props.onConfirm)}>{busy && <LoaderCircle size={18} className="spin" />}{props.action}</button>
       </footer>
     </Dialog>
@@ -165,10 +166,10 @@ export function useSubmit() {
 export function SaveBar({ dirty, busy, error, onReset }: { dirty: boolean; busy: boolean; error: string | null; onReset: () => void }) {
   if (!dirty) return null;
   return (
-    <div className="save-bar" role="region" aria-label="Несохранённые изменения">
-      {error ? <span className="error-text" role="alert">{error}</span> : <span>Есть несохранённые изменения</span>}
-      <button type="button" onClick={onReset} disabled={busy}>Сбросить</button>
-      <SubmitButton busy={busy}>Сохранить</SubmitButton>
+    <div className="save-bar" role="region" aria-label={tr("Несохранённые изменения")}>
+      {error ? <span className="error-text" role="alert">{error}</span> : <span>{tr("Есть несохранённые изменения")}</span>}
+      <button type="button" onClick={onReset} disabled={busy}>{tr("Сбросить")}</button>
+      <SubmitButton busy={busy}>{tr("Сохранить")}</SubmitButton>
     </div>
   );
 }
@@ -213,14 +214,14 @@ export function Section(props: { icon: LucideIcon; title: string; text?: ReactNo
 }
 
 export function Empty(props: { title: string; children?: ReactNode; action?: ReactNode }) {
-  return <div className="empty"><Motif /><b>{props.title}</b>{props.children && <p>{props.children}</p>}{props.action}</div>;
+  return <div className="empty"><Outline /><b>{props.title}</b>{props.children && <p>{props.children}</p>}{props.action}</div>;
 }
 
 /** Состояния загрузки в одном месте: первая загрузка, ошибка, готово. */
 export function Loaded<T>(props: { state: { data: T | null; error: string | null; loading: boolean; reload: () => void }; height?: number; children: (data: T) => ReactNode }) {
   const { data, error, loading, reload } = props.state;
-  if (error) return <div className="notice bad" role="alert"><TriangleAlert size={20} /><p>{error}</p><button type="button" onClick={reload}>Повторить</button></div>;
-  if (data === null) return <div className="skeleton" style={{ height: props.height ?? 260 }} aria-busy aria-label="Загрузка" />;
+  if (error) return <div className="notice bad" role="alert"><TriangleAlert size={20} /><p>{error}</p><button type="button" onClick={reload}>{tr("Повторить")}</button></div>;
+  if (data === null) return <div className="skeleton" style={{ height: props.height ?? 260 }} aria-busy aria-label={tr("Загрузка")} />;
   return <div className={loading ? "stack stale" : "stack"}>{props.children(data)}</div>;
 }
 
@@ -265,6 +266,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   }
   override render() {
     if (!this.state.failed) return this.props.children;
-    return <div className="notice bad" role="alert"><TriangleAlert size={20} /><p>Этот экран не открылся из-за ошибки.</p><button type="button" onClick={() => location.reload()}>Обновить страницу</button></div>;
+    return <div className="notice bad" role="alert"><TriangleAlert size={20} /><p>{tr("Этот экран не открылся из-за ошибки.")}</p><button type="button" onClick={() => location.reload()}>{tr("Обновить страницу")}</button></div>;
   }
 }

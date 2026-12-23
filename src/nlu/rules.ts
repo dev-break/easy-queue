@@ -45,5 +45,6 @@ export function understandByRules(text: string): Understanding {
     timeFrom: null,
     timeTo: null,
     currentBookingDate: null,
+    phrase: null,
   };
 }

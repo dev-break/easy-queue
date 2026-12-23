@@ -106,7 +106,7 @@ async function evaluate(name: string): Promise<void> {
     timeoutMs: Number(process.env.EVAL_TIMEOUT_MS ?? setting("LLM_TIMEOUT_MS")),
     extraBody: JSON.parse(setting("LLM_EXTRA_BODY") || "{}"),
   });
-  const results: { c: Case; bad: string[]; ms: number; input: number; output: number }[] = [];
+  const results: { c: Case; bad: string[]; ms: number; input: number; output: number; raw: string | null; phrase: string | null }[] = [];
   const queue = [...CASES];
   await Promise.all(
     Array.from({ length: 6 }, async () => {
@@ -121,9 +121,11 @@ async function evaluate(name: string): Promise<void> {
         try {
           const r = await model.understand(request);
           const ms = performance.now() - started;
-          results.push({ c, bad: mismatches(normalize(r.output, request), { ...c.want, language: c.lang }), ms, input: r.inputTokens, output: r.outputTokens });
+          const got = normalize(r.output, request);
+          const bad = mismatches(got, { ...c.want, language: c.lang });
+          results.push({ c, bad, ms, input: r.inputTokens, output: r.outputTokens, raw: r.output.reply, phrase: got.phrase });
         } catch (error) {
-          results.push({ c, bad: [`сбой ${(error as Error).message}`], ms: performance.now() - started, input: 0, output: 0 });
+          results.push({ c, bad: [`сбой ${(error as Error).message}`], ms: performance.now() - started, input: 0, output: 0, raw: null, phrase: null });
         }
       }
     }),
@@ -134,6 +136,9 @@ async function evaluate(name: string): Promise<void> {
   const score = (rs: typeof results) => `${rs.filter((r) => r.bad.length === 0).length}/${rs.length}`;
   const byLang = (["ru", "kk", "uz", "en", null] as const).map((l) => `${l ?? "без языка"} ${score(results.filter((r) => r.c.lang === l))}`);
   console.log(`\n${name}: ${score(results)} (${byLang.join(", ")}); задержка p50 ${pct(0.5)}, p95 ${pct(0.95)}; токены ${avg("input")}+${avg("output")} на сообщение`);
+  const written = results.filter((r) => r.raw);
+  console.log(`  живых фраз: ${written.length}, отклонено проверкой: ${written.filter((r) => !r.phrase).length}`);
+  if (process.env.EVAL_PHRASES) for (const r of written) console.log(`  ${r.phrase ? "+" : "-"} [${r.c.lang ?? "-"}] ${r.c.text} => ${r.raw}`);
   for (const r of results) if (r.bad.length > 0) console.log(`  [${r.c.lang ?? "-"}] «${r.c.text}»: ${r.bad.join("; ")}`);
 }
 

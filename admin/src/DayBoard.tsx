@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import type { Booking, Staff } from "./api.ts";
 import { localTime, minToTime, weekdayOf } from "./format.ts";
 import { Avatar, Empty } from "./ui.tsx";
+import { tr } from "./i18n.ts";
 
 /** Текущее время, обновляется раз в 15 секунд. */
 export function useNow(): number {
@@ -32,7 +33,7 @@ export function DayBoard(props: { date: string; tz: string; staff: Staff[]; book
   const lanes = props.staff
     .map((m) => ({ ...m, shifts: m.hours.filter((h) => h.weekday === day), items: bookings.filter((b) => b.staff === m.name) }))
     .filter((m) => m.items.length > 0 || (m.active && m.shifts.length > 0));
-  if (lanes.length === 0) return <Empty title="В этот день никто не работает">График задаётся в разделе «Сотрудники».</Empty>;
+  if (lanes.length === 0) return <Empty title={tr("В этот день никто не работает")}>{tr("График задаётся в разделе «Сотрудники».")}</Empty>;
 
   const starts = lanes.flatMap((l) => [...l.shifts.map((s) => s.start_min), ...l.items.map((b) => b.start)]);
   const ends = lanes.flatMap((l) => [...l.shifts.map((s) => s.end_min), ...l.items.map((b) => b.end)]);
@@ -51,7 +52,7 @@ export function DayBoard(props: { date: string; tz: string; staff: Staff[]; book
   };
 
   return (
-    <div className="board" ref={showNow} tabIndex={0} role="group" aria-label="Расписание по сотрудникам">
+    <div className="board" ref={showNow} tabIndex={0} role="group" aria-label={tr("Расписание по сотрудникам")}>
       <div className="board-inner" style={{ "--hours": hours } as CSSProperties}>
         <div className="board-hours">{Array.from({ length: hours + 1 }, (_, i) => <span key={i} style={{ left: `${(i / hours) * 100}%` }}>{minToTime(from + i * 60)}</span>)}</div>
         {lanes.map((l, i) => (
@@ -59,10 +60,10 @@ export function DayBoard(props: { date: string; tz: string; staff: Staff[]; book
             <div className="lane-name"><Avatar id={`s${l.id}`} name={l.name} size={34} round /><b>{l.name}</b></div>
             <div className="lane-track">
               {l.shifts.map((s) => <div key={s.start_min} className="shift" style={{ ...place(s.start_min, s.end_min), "--i": i } as CSSProperties} />)}
-              {l.time_off.map((o) => { const style = clip(o.start_at, o.end_at); return style && <div key={o.id} className="away" style={style} title="Отсутствует" />; })}
+              {l.time_off.map((o) => { const style = clip(o.start_at, o.end_at); return style && <div key={o.id} className="away" style={style} title={tr("Отсутствует")} />; })}
               {l.items.map((b, j) => (
                 <button key={b.id} type="button" className={b.end_at < now ? "slot past" : "slot"} style={{ ...place(b.start, b.end), "--i": i + j } as CSSProperties}
-                  title={`${minToTime(b.start)}, ${b.service}, ${b.client ?? "без имени"}`} onClick={() => props.onPick(b)}>
+                  title={`${minToTime(b.start)}, ${b.service}, ${b.client ?? tr("без имени")}`} onClick={() => props.onPick(b)}>
                   <b>{minToTime(b.start)}</b><span>{b.client ?? b.service}</span>
                 </button>
               ))}

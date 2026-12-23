@@ -63,6 +63,18 @@ export class AdminRepo {
     await this.#db.prepare("UPDATE businesses SET operator_code = ?, operator_code_until = ? WHERE id = ?").bind(code, until, this.#id).run();
   }
 
+  /** Засчитывает переписывание приветствия; false: дневной предел исчерпан. */
+  async claimGreeting(day: string, limit: number): Promise<boolean> {
+    const row = await this.#db
+      .prepare(
+        `INSERT INTO daily_stats (business_id, day, metric, value) VALUES (?, ?, 'greeting', 1)
+         ON CONFLICT (business_id, day, metric) DO UPDATE SET value = value + 1 RETURNING value`,
+      )
+      .bind(this.#id, day)
+      .first<{ value: number }>();
+    return row!.value <= limit;
+  }
+
   async removeOperators(): Promise<void> {
     await this.#db.prepare("UPDATE businesses SET operator_chat_id = NULL WHERE id = ?").bind(this.#id).run();
   }

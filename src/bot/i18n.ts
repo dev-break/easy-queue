@@ -1,6 +1,7 @@
 import type { Booking, Business, Service } from "../db/tenant-repo.ts";
 import type { CustomText } from "../domain/config.ts";
 import { formatMinutes, toLocal, weekday } from "../domain/time.ts";
+import { type Html, html, lines } from "../telegram/html.ts";
 import { LOCALES, type Locale } from "../nlu/types.ts";
 import { type Messages, messages } from "./texts.ts";
 
@@ -24,13 +25,42 @@ export function serviceName(s: Named, locale: Locale): string {
 
 const CURRENCY: Record<string, string> = { KZT: "₸", UZS: "so‘m", KGS: "сом" };
 
-export function price(amount: number, currency: string): string {
+export function price(amount: number, currency: string, locale: Locale): string {
+  if (amount === 0) return messages[locale].free;
   return `${String(amount).replace(/\B(?=(\d{3})+$)/g, "\u00a0")}\u00a0${CURRENCY[currency] ?? currency}`;
 }
 
 /** «чт 24.12» */
 export function shortDate(date: string, locale: Locale): string {
   return `${messages[locale].weekdays[weekday(date) - 1]} ${date.slice(8)}.${date.slice(5, 7)}`;
+}
+
+/** «пятница, 25 декабря» */
+export function longDate(date: string, locale: Locale): string {
+  const t = messages[locale];
+  return t.longDate(t.weekdaysLong[weekday(date) - 1]!, Number(date.slice(8)), t.months[Number(date.slice(5, 7)) - 1]!);
+}
+
+export interface Card {
+  service: string;
+  startAt: number;
+  endAt: number;
+  staff: string;
+  price?: { amount: number; currency: string };
+  answers?: { question: string; answer: string }[];
+}
+
+/** Карточка записи: одинаковая в предложении, подтверждении и списке. */
+export function bookingCard(c: Card, business: Pick<Business, "timezone">, locale: Locale): Html {
+  const start = toLocal(c.startAt, business.timezone);
+  return html`<blockquote>${lines(
+    html`<b>${c.service}</b>`,
+    `📅 ${longDate(start.date, locale)}`,
+    html`🕒 <b>${formatMinutes(start.minutes)}</b>–${formatMinutes(toLocal(c.endAt, business.timezone).minutes)}`,
+    `👤 ${c.staff}`,
+    c.price && `💳 ${price(c.price.amount, c.price.currency, locale)}`,
+    ...(c.answers ?? []).map((a) => html`✏️ ${a.question} <b>${a.answer}</b>`),
+  )}</blockquote>`;
 }
 
 export function dateTime(epoch: number, business: Pick<Business, "timezone">, locale: Locale): string {

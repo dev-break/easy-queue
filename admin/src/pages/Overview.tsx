@@ -7,6 +7,7 @@ import { DayBoard, useNow } from "../DayBoard.tsx";
 import { capitalize, dateIn, dayMonth, longDay, money, num, plural, time, usd } from "../format.ts";
 import type { PageProps } from "../main.tsx";
 import { CardHead, CountUp, Loaded, PageHead, Segmented } from "../ui.tsx";
+import { tr, trx } from "../i18n.ts";
 
 interface OverviewData {
   totals: {
@@ -21,24 +22,24 @@ interface OverviewData {
 }
 
 const INTENTS: Record<string, string> = {
-  book: "Записаться", reschedule: "Перенести", cancel: "Отменить", my_bookings: "Мои записи", services: "Услуги и цены",
-  business_info: "Адрес и контакты", greeting: "Приветствие", operator: "Оператор", unclear: "Непонятно",
+  book: tr("Записаться"), reschedule: tr("Перенести"), cancel: tr("Отменить"), my_bookings: tr("Мои записи"), services: tr("Услуги и цены"),
+  business_info: tr("Адрес и контакты"), greeting: tr("Приветствие"), operator: tr("Оператор"), unclear: tr("Непонятно"),
 };
 const ERRORS: Record<string, string> = {
-  llm_outage: "Модель не ответила, бот перешёл на кнопки",
-  llm_bad_output: "Модель ответила неправильно, бот перешёл на кнопки",
-  update_failed: "Сбой при обработке сообщения",
-  webhook_failed: "Сбой при приёме сообщения",
-  operator_forward_failed: "Не удалось передать вопрос оператору",
-  operator_reply_failed: "Не удалось доставить ответ оператора",
-  cancel_notice_failed: "Не удалось сообщить клиенту об отмене",
+  llm_outage: tr("Модель не ответила, бот перешёл на кнопки"),
+  llm_bad_output: tr("Модель ответила неправильно, бот перешёл на кнопки"),
+  update_failed: tr("Сбой при обработке сообщения"),
+  webhook_failed: tr("Сбой при приёме сообщения"),
+  operator_forward_failed: tr("Не удалось передать вопрос оператору"),
+  operator_reply_failed: tr("Не удалось доставить ответ оператора"),
+  cancel_notice_failed: tr("Не удалось сообщить клиенту об отмене"),
 };
 
 function Delta({ now, before }: { now: number; before: number }) {
-  if (before === 0) return <>за прошлый период данных нет</>;
+  if (before === 0) return <>{tr("за прошлый период данных нет")}</>;
   const change = Math.round(((now - before) / before) * 100);
-  if (change === 0) return <>как в прошлом периоде</>;
-  return <><span className={change > 0 ? "up" : "down"}>{change > 0 ? "▲ +" : "▼ −"}{num(Math.abs(change))}%</span> к прошлому периоду</>;
+  if (change === 0) return <>{tr("как в прошлом периоде")}</>;
+  return trx("{0} к прошлому периоду", <span className={change > 0 ? "up" : "down"}>{change > 0 ? "▲ +" : "▼ −"}{num(Math.abs(change))}%</span>);
 }
 
 export function Overview({ business, me }: PageProps) {
@@ -52,8 +53,8 @@ export function Overview({ business, me }: PageProps) {
       <Setup base={base} hash={`#/b/${business.id}`} staff={staff.data} />
       <Today base={base} tz={business.timezone} staff={staff} onChanged={state.reload} />
       <div className="page-head" style={{ marginTop: 12 }}>
-        <h2 style={{ fontSize: 20 }}>Показатели</h2>
-        <Segmented label="Период" value={days} onChange={setDays} options={[[7, "7 дней"], [30, "30 дней"], [90, "90 дней"]]} />
+        <h2 style={{ fontSize: 20 }}>{tr("Показатели")}</h2>
+        <Segmented label={tr("Период")} value={days} onChange={setDays} options={[[7, tr("7 дней")], [30, tr("30 дней")], [90, tr("90 дней")]]} />
       </div>
       <Loaded state={state} height={520}>
         {({ totals, days: series, services, staff: byStaff, assistant, errors }) => {
@@ -62,42 +63,42 @@ export function Overview({ business, me }: PageProps) {
           return (
             <>
               <div className="tiles">
-                <Tile icon={CalendarPlus} label="Новые записи" value={<CountUp value={totals.created} format={num} />} note={<Delta now={totals.created} before={totals.previous.created} />} trend={series.map((d) => d.confirmed + d.cancelled)} />
-                <Tile icon={WalletMinimal} label="Визиты на сумму" value={<CountUp value={revenue?.total ?? 0} format={(n) => (revenue ? money(n, revenue.currency) : "0")} />}
-                  note={totals.revenue.length > 1 ? `и ещё ${totals.revenue.slice(1).map((r) => money(r.total, r.currency)).join(", ")}` : "прошедшие визиты по ценам записи"} />
-                <Tile icon={CalendarCheck2} label="Предстоящие записи" value={<CountUp value={totals.upcoming} format={num} />} note="на сейчас" />
-                <Tile icon={CalendarX2} label="Отменены" value={<CountUp value={totals.cancelled} format={num} />} note={totals.created > 0 ? `${Math.round((totals.cancelled / totals.created) * 100)}% новых записей` : "отмен не было"} />
+                <Tile icon={CalendarPlus} label={tr("Новые записи")} value={<CountUp value={totals.created} format={num} />} note={<Delta now={totals.created} before={totals.previous.created} />} trend={series.map((d) => d.confirmed + d.cancelled)} />
+                <Tile icon={WalletMinimal} label={tr("Визиты на сумму")} value={<CountUp value={revenue?.total ?? 0} format={(n) => (revenue ? money(n, revenue.currency) : "0")} />}
+                  note={totals.revenue.length > 1 ? tr("и ещё {0}", totals.revenue.slice(1).map((r) => money(r.total, r.currency)).join(", ")) : tr("прошедшие визиты по ценам записи")} />
+                <Tile icon={CalendarCheck2} label={tr("Предстоящие записи")} value={<CountUp value={totals.upcoming} format={num} />} note={tr("на сейчас")} />
+                <Tile icon={CalendarX2} label={tr("Отменены")} value={<CountUp value={totals.cancelled} format={num} />} note={totals.created > 0 ? tr("{0}% новых записей", Math.round((totals.cancelled / totals.created) * 100)) : tr("отмен не было")} />
               </div>
-              <ColumnChart title="Новые записи по дням" data={series} empty="За этот период записей не было. Они появятся, как только клиенты начнут писать боту."
-                series={[{ key: "confirmed", name: "действуют", slot: 1 }, { key: "cancelled", name: "отменены", slot: 2 }]} />
+              <ColumnChart title={tr("Новые записи по дням")} data={series} empty={tr("За этот период записей не было. Они появятся, как только клиенты начнут писать боту.")}
+                series={[{ key: "confirmed", name: tr("действуют"), slot: 1 }, { key: "cancelled", name: tr("отменены"), slot: 2 }]} />
               <div className="grid-2">
-                <BarList title="Популярные услуги" unit="записей" data={services} empty="Записей ещё нет." />
-                <BarList title="Записи по сотрудникам" unit="записей" data={byStaff} empty="Записей ещё нет." />
+                <BarList title={tr("Популярные услуги")} unit={tr("записей")} data={services} empty={tr("Записей ещё нет.")} />
+                <BarList title={tr("Записи по сотрудникам")} unit={tr("записей")} data={byStaff} empty={tr("Записей ещё нет.")} />
               </div>
 
-              <h2 style={{ fontSize: 20, marginTop: 12 }}>Ассистент</h2>
+              <h2 style={{ fontSize: 20, marginTop: 12 }}>{tr("Ассистент")}</h2>
               <div className="tiles">
-                <Tile icon={MessageCircle} label="Сообщения текстом" value={<CountUp value={messages} format={num} />} note="нажатия кнопок не считаются" trend={series.map((d) => d.model + d.fallback)} />
-                <Tile icon={Sparkles} label="Распознаны моделью" value={<CountUp value={messages > 0 ? Math.round((assistant.model / messages) * 100) : 0} format={(n) => `${n}%`} />} note={`без модели: ${num(assistant.fallback)}`} />
-                <Tile icon={Headset} label="Переданы оператору" value={<CountUp value={assistant.operator} format={num} />} note="жалобы и сложные вопросы" />
+                <Tile icon={MessageCircle} label={tr("Сообщения текстом")} value={<CountUp value={messages} format={num} />} note={tr("нажатия кнопок не считаются")} trend={series.map((d) => d.model + d.fallback)} />
+                <Tile icon={Sparkles} label={tr("Распознаны моделью")} value={<CountUp value={messages > 0 ? Math.round((assistant.model / messages) * 100) : 0} format={(n) => `${n}%`} />} note={tr("без модели: {0}", num(assistant.fallback))} />
+                <Tile icon={Headset} label={tr("Переданы оператору")} value={<CountUp value={assistant.operator} format={num} />} note={tr("жалобы и сложные вопросы")} />
                 {assistant.own_cost_micro > 0 || !me.platform
-                  ? <Tile icon={Coins} label="Расходы на своём ключе" value={usd(assistant.own_cost_micro / 1e6)} note={assistant.own_cost_micro > 0 ? "по данным сервиса моделей" : "используется общий ключ"} />
-                  : <Tile icon={Coins} label="Расходы на модель" value={usd((assistant.cost_micro ?? 0) / 1e6)} note={assistant.model > 0 ? `${usd((assistant.cost_micro ?? 0) / 1e3 / assistant.model)} за 1000 сообщений` : "сообщений ещё не было"} />}
+                  ? <Tile icon={Coins} label={tr("Расходы на своём ключе")} value={usd(assistant.own_cost_micro / 1e6)} note={assistant.own_cost_micro > 0 ? tr("по данным сервиса моделей") : tr("используется общий ключ")} />
+                  : <Tile icon={Coins} label={tr("Расходы на модель")} value={usd((assistant.cost_micro ?? 0) / 1e6)} note={assistant.model > 0 ? tr("{0} за 1000 сообщений", usd((assistant.cost_micro ?? 0) / 1e3 / assistant.model)) : tr("сообщений ещё не было")} />}
               </div>
               <div className="grid-wide">
-                <ColumnChart title="Сообщения по дням" data={series} empty="За этот период сообщений не было."
-                  series={[{ key: "model", name: "распознаны моделью", slot: 1 }, { key: "fallback", name: "без модели", slot: 2 }]} />
-                <BarList title="О чём пишут" unit="сообщений" data={assistant.intents.map((i) => ({ name: INTENTS[i.intent] ?? i.intent, n: i.n }))} empty="Сообщений ещё нет." />
+                <ColumnChart title={tr("Сообщения по дням")} data={series} empty={tr("За этот период сообщений не было.")}
+                  series={[{ key: "model", name: tr("распознаны моделью"), slot: 1 }, { key: "fallback", name: tr("без модели"), slot: 2 }]} />
+                <BarList title={tr("О чём пишут")} unit={tr("сообщений")} data={assistant.intents.map((i) => ({ name: INTENTS[i.intent] ?? i.intent, n: i.n }))} empty={tr("Сообщений ещё нет.")} />
               </div>
               {errors.length > 0 && (
                 <section className="card">
-                  <CardHead title="Сбои" />
+                  <CardHead title={tr("Сбои")} />
                   <div className="table-wrap"><table>
-                    <thead><tr><th>Что случилось</th><th className="num">Сколько раз</th><th className="num">Последний раз</th></tr></thead>
+                    <thead><tr><th>{tr("Что случилось")}</th><th className="num">{tr("Сколько раз")}</th><th className="num">{tr("Последний раз")}</th></tr></thead>
                     <tbody>{errors.map((e) => (
                       <tr key={e.code + e.detail}>
                         <td>{ERRORS[e.code] ?? e.code}{me.platform && e.detail && <small>{e.detail}</small>}</td>
-                        <td className="num">{plural(e.n, "раз", "раза", "раз")}</td>
+                        <td className="num">{plural(e.n, "раз|раза|раз")}</td>
                         <td className="num">{dayMonth(e.last_at, business.timezone)}</td>
                       </tr>
                     ))}</tbody>
@@ -113,7 +114,7 @@ export function Overview({ business, me }: PageProps) {
 }
 
 function Clock({ tz }: { tz: string }) {
-  return <span className="clock" aria-label="Местное время">{time(useNow(), tz)}</span>;
+  return <span className="clock" aria-label={tr("Местное время")}>{time(useNow(), tz)}</span>;
 }
 
 /** Что осталось сделать, чтобы бот начал записывать. Исчезает, когда всё готово. */
@@ -122,23 +123,23 @@ function Setup({ base, hash, staff }: { base: string; hash: string; staff: Staff
   const connections = useData<ConnectionsInfo>(`${base}/connections`);
   if (!staff || !services.data || !connections.data) return null;
   const steps = [
-    { title: "Услуги", todo: "Добавить услуги", done: services.data.some((s) => s.active), href: `${hash}/services` },
-    { title: "Графики", todo: "Задать графики", done: staff.some((m) => m.active && m.hours.length > 0 && m.service_ids.length > 0), href: `${hash}/staff` },
-    { title: "Бот", todo: "Подключить бота", done: connections.data.bot !== null, href: `${hash}/connections` },
-    { title: "Модель", todo: "Добавить ключ модели", done: connections.data.model_ready, href: `${hash}/connections` },
+    { title: tr("Услуги"), todo: tr("Добавить услуги"), done: services.data.some((s) => s.active), href: `${hash}/services` },
+    { title: tr("Графики"), todo: tr("Задать графики"), done: staff.some((m) => m.active && m.hours.length > 0 && m.service_ids.length > 0), href: `${hash}/staff` },
+    { title: tr("Бот"), todo: tr("Подключить бота"), done: connections.data.bot !== null, href: `${hash}/connections` },
+    { title: tr("Модель"), todo: tr("Добавить ключ модели"), done: connections.data.model_ready, href: `${hash}/connections` },
   ];
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;
   const length = 2 * Math.PI * 38;
   return (
-    <section className="card setup" aria-label={`Готово ${done} из ${steps.length}`}>
+    <section className="card setup" aria-label={tr("Готово {0} из {1}", done, steps.length)}>
       <svg className="ring" viewBox="0 0 92 92" aria-hidden>
         <circle cx="46" cy="46" r="38" />
         <circle className="fill" cx="46" cy="46" r="38" strokeDasharray={length} strokeDashoffset={length * (1 - done / steps.length)} />
         <text x="46" y="53" textAnchor="middle">{done}/{steps.length}</text>
       </svg>
       <div className="stack" style={{ gap: 14 }}>
-        <h2>До запуска {plural(steps.length - done, "остался шаг", "осталось шага", "осталось шагов").replace(/^(\S+) (\S+) (.*)$/, "$2 $1 $3")}</h2>
+        <h2>{plural(steps.length - done, "До запуска остался {n} шаг|До запуска осталось {n} шага|До запуска осталось {n} шагов")}</h2>
         <div className="setup-steps">
           {steps.map((s) => s.done ? <span key={s.title}><Check size={18} />{s.title}</span> : <a key={s.title} href={s.href}>{s.todo}<ArrowRight size={18} /></a>)}
         </div>
@@ -156,15 +157,15 @@ function Today(props: { base: string; tz: string; staff: ReturnType<typeof useDa
   const next = active.find((b) => b.start_at > now);
   return (
     <section className="card">
-      <CardHead icon={CalendarClock} title="Сегодня">
+      <CardHead icon={CalendarClock} title={tr("Сегодня")}>
         <span className="muted">
-          {active.length === 0 ? "записей пока нет" : plural(active.length, "запись", "записи", "записей")}
-          {next && `, следующая в ${time(next.start_at, props.tz)}`}
+          {active.length === 0 ? tr("записей пока нет") : plural(active.length, "запись|записи|записей")}
+          {next && tr(", следующая в {0}", time(next.start_at, props.tz))}
         </span>
       </CardHead>
       <Loaded state={props.staff} height={160}>
         {(staff) => staff.length === 0
-          ? <p className="muted"><Bot size={18} style={{ verticalAlign: "middle" }} /> Добавьте сотрудников, и здесь появится расписание дня.</p>
+          ? <p className="muted"><Bot size={18} style={{ verticalAlign: "middle" }} /> {tr("Добавьте сотрудников, и здесь появится расписание дня.")}</p>
           : <DayBoard date={today} tz={props.tz} staff={staff} bookings={bookings.data ?? []} onPick={setPicked} />}
       </Loaded>
       {picked && <BookingDialog businessId={props.base.slice(3)} tz={props.tz} booking={picked} onClose={() => setPicked(null)} onChanged={() => { void bookings.reload(); props.onChanged(); }} />}

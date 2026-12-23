@@ -5,6 +5,8 @@ export interface Env {
   LLM_BASE_URL: string;
   LLM_MODEL: string;
   LLM_EXTRA_BODY: string;
+  /** модель для приветствий; пусто: та же, что для диалога */
+  LLM_WRITER_MODEL?: string;
   LLM_TIMEOUT_MS: string;
   LLM_DAILY_LIMIT_PER_CLIENT: string;
   LLM_DAILY_LIMIT_PER_BUSINESS: string;

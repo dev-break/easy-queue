@@ -6,9 +6,13 @@ import { addDays, toEpoch, toLocal } from "../domain/time.ts";
 import { publicOrigin } from "../http.ts";
 import { logError } from "../log.ts";
 import type { Env } from "../env.ts";
+import { Greetings } from "../nlu/greeting.ts";
+import type { LanguageModel } from "../nlu/types.ts";
 import { downKey, effectiveModel, loadModelSettings, saveModelSettings } from "../nlu/settings.ts";
 import { canStoreSecrets, deleteSecret, PLATFORM, readSecret, secretHint, secretStatement } from "../secrets.ts";
-import { businessCacheKey, ConnectionError, connectBot, disconnectBot, telegramApi, webhookStatus } from "../telegram/connection.ts";
+import { html, lines } from "../telegram/html.ts";
+import { Messenger } from "../telegram/messenger.ts";
+import { businessCacheKey, ConnectionError, connectBot, disconnectBot, publishProfile, telegramApi, webhookStatus } from "../telegram/connection.ts";
 import {
   type AdminEnv, login, logout, type Principal, randomToken, requireBusiness, requireOwnClient, requirePlatform,
   requireSession, sha256,
@@ -22,7 +26,11 @@ import {
 interface AdminOverrides {
   now?: number;
   telegramFetch?: typeof fetch;
+  model?: LanguageModel | null;
+  defer?: (work: Promise<unknown>) => void;
 }
+
+const GREETINGS_PER_DAY = 20;
 
 class BadInput extends Error {
   readonly fields: Record<string, string>;
@@ -121,7 +129,9 @@ function businessApi(overrides: AdminOverrides): Hono<AdminEnv> {
   const api = new Hono<AdminEnv>();
   const idOf = (c: Context<AdminEnv>) => c.req.param("business")!;
   const repoOf = (c: Context<AdminEnv>) => new AdminRepo(c.env.DB, idOf(c));
-  const missing = (c: Context, what: string) => c.json({ error: `${what} не найдено` }, 404);
+  const greetingsOf = (c: Context<AdminEnv>) => new Greetings(c.env, idOf(c), c.get("now"), overrides.model);
+  const defer = (c: Context<AdminEnv>, work: Promise<unknown>) => (overrides.defer ? overrides.defer(work) : c.executionCtx.waitUntil(work));
+  const missing = (c: Context, error: string) => c.json({ error }, 404);
 
   api.get("/overview", async (c) => {
     const { days } = z.object({ days: z.enum(["7", "30", "90"]).transform(Number) }).parse({ days: c.req.query("days") ?? "30" });
@@ -207,7 +217,7 @@ function businessApi(overrides: AdminOverrides): Hono<AdminEnv> {
     return c.json({ ok: true }, 201);
   });
   api.put("/services/:id", async (c) =>
-    (await repoOf(c).saveService(numericId(c, "id"), await body(c, ServiceInput))) ? c.json({ ok: true }) : missing(c, "Услуги с таким номером"),
+    (await repoOf(c).saveService(numericId(c, "id"), await body(c, ServiceInput))) ? c.json({ ok: true }) : missing(c, "Услуга не найдена"),
   );
 
   api.get("/staff", async (c) => c.json(await repoOf(c).staff(c.get("now"))));
@@ -216,7 +226,7 @@ function businessApi(overrides: AdminOverrides): Hono<AdminEnv> {
     return c.json({ ok: true }, 201);
   });
   api.put("/staff/:id", async (c) =>
-    (await repoOf(c).saveStaff(numericId(c, "id"), await body(c, StaffInput))) ? c.json({ ok: true }) : missing(c, "Сотрудника с таким номером"),
+    (await repoOf(c).saveStaff(numericId(c, "id"), await body(c, StaffInput))) ? c.json({ ok: true }) : missing(c, "Сотрудник не найден"),
   );
   api.post("/staff/:id/time-off", async (c) => {
     const input = await body(c, TimeOffInput);
@@ -227,10 +237,10 @@ function businessApi(overrides: AdminOverrides): Hono<AdminEnv> {
       toEpoch(input.from, input.from_min, timezone),
       toEpoch(input.to, input.to_min, timezone),
     );
-    return affected === null ? missing(c, "Сотрудника с таким номером") : c.json({ affected }, 201);
+    return affected === null ? missing(c, "Сотрудник не найден") : c.json({ affected }, 201);
   });
   api.delete("/time-off/:id", async (c) =>
-    (await repoOf(c).deleteTimeOff(numericId(c, "id"))) ? c.json({ ok: true }) : missing(c, "Отсутствия с таким номером"),
+    (await repoOf(c).deleteTimeOff(numericId(c, "id"))) ? c.json({ ok: true }) : missing(c, "Отсутствие не найдено"),
   );
 
   api.get("/settings", async (c) =>
@@ -276,8 +286,27 @@ function businessApi(overrides: AdminOverrides): Hono<AdminEnv> {
   });
   api.put("/bot", async (c) => {
     const { token } = await body(c, BotInput);
-    const username = await connectBot(c.env, idOf(c), token, publicOrigin(c), randomToken(), c.get("now"), overrides.telegramFetch);
+    // После ответа параметры маршрута уже недоступны, поэтому id берём сразу.
+    const id = idOf(c);
+    const username = await connectBot(c.env, id, token, publicOrigin(c), randomToken(), c.get("now"), overrides.telegramFetch);
+    // Приветствие и описание бота готовятся после ответа, чтобы не задерживать подключение.
+    const prepare = async () => {
+      const greetings = greetingsOf(c);
+      const { texts, stale } = await greetings.current();
+      await publishProfile(c.env, id, stale ? ((await greetings.write()) ?? texts) : texts, overrides.telegramFetch);
+    };
+    defer(c, prepare());
     return c.json({ username });
+  });
+  api.get("/greeting", async (c) => c.json(await greetingsOf(c).current()));
+  api.post("/greeting", async (c) => {
+    if (!(await repoOf(c).claimGreeting(new Date(c.get("now") * 1000).toISOString().slice(0, 10), GREETINGS_PER_DAY))) {
+      return c.json({ error: "На сегодня хватит: приветствие можно переписать до 20 раз в сутки." }, 429);
+    }
+    const texts = await greetingsOf(c).write(true);
+    if (!texts) return c.json({ error: "Не получилось написать приветствие. Проверьте ключ и модель." }, 409);
+    defer(c, publishProfile(c.env, idOf(c), texts, overrides.telegramFetch));
+    return c.json({ texts, stale: false });
   });
   api.delete("/bot", async (c) => {
     await disconnectBot(c.env, idOf(c), overrides.telegramFetch);
@@ -322,10 +351,11 @@ async function notifyCancelled(c: Context<AdminEnv>, repo: AdminRepo, id: number
   const locale = booking.locale ?? business.default_locale;
   const api = telegramApi(c.env, token, overrides.telegramFetch);
   try {
-    await api.sendMessage(
+    const t = messages[locale];
+    await new Messenger(api).send(
       booking.telegram_user_id,
-      `${messages[locale].cancelledByStaff}\n${dateTime(booking.start_at, business, locale)} · ${serviceName(booking, locale)} · ${booking.staff_name}`,
-      { reply_markup: { inline_keyboard: [[{ text: messages[locale].book, callback_data: "m:book" }]] } },
+      lines(html`😔 <b>${t.cancelledByStaff}</b>`, `${dateTime(booking.start_at, business, locale)} · ${serviceName(booking, locale)} · ${booking.staff_name}`),
+      [[{ text: t.book, callback_data: "m:book", style: "primary" }]],
     );
     return true;
   } catch (error) {

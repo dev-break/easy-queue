@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useState } from "react";
 import { num, shortDay } from "./format.ts";
 import { CardHead } from "./ui.tsx";
+import { tr } from "./i18n.ts";
 
 export interface Series<K extends string> {
   key: K;
@@ -53,7 +54,7 @@ export function ColumnChart<K extends string>(props: { title: string; data: ({ d
       legend={series.length > 1 && !isEmpty && series.map((s) => <span key={s.key}><i className={`swatch s${s.slot}`} />{s.name}</span>)}
       table={
         <table>
-          <thead><tr><th>День</th>{series.map((s) => <th key={s.key} className="num">{s.name}</th>)}</tr></thead>
+          <thead><tr><th>{tr("День")}</th>{series.map((s) => <th key={s.key} className="num">{s.name}</th>)}</tr></thead>
           <tbody>{data.filter((d) => total(d) > 0).map((d) => <tr key={d.day}><td>{shortDay(d.day)}</td>{series.map((s) => <td key={s.key} className="num">{num(d[s.key])}</td>)}</tr>)}</tbody>
         </table>
       }
@@ -125,7 +126,7 @@ function ChartCard(props: { title: string; legend?: ReactNode; table?: ReactNode
       {props.empty ? <p className="muted">{props.empty}</p> : (
         <>
           {props.children}
-          {props.table && <details><summary>Таблица</summary><div className="table-wrap">{props.table}</div></details>}
+          {props.table && <details><summary>{tr("Таблица")}</summary><div className="table-wrap">{props.table}</div></details>}
         </>
       )}
     </section>

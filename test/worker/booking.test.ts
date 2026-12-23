@@ -33,7 +33,7 @@ describe("запись", () => {
     expect(bot.last().text).toContain("7\u00a0000\u00a0₸");
     expect(await count(active)).toBe(0);
     await bot.press(bot.confirmButton());
-    expect(bot.last().text).toContain("вы записаны");
+    expect(bot.last().text).toContain("Вы записаны");
     expect(await count(`${active} AND start_at = ? AND staff_id = 1`, at(FRI, 15))).toBe(1);
   });
 
@@ -112,7 +112,7 @@ describe("конфликты интервалов", () => {
     await Promise.all(users.map((u, i) => bot.press(tokens[i]!, u)));
     expect(await count(active)).toBe(1);
     const texts = users.map((u) => bot.messages(u).map((m) => m.text).join("\n"));
-    expect(texts.filter((t) => t.includes("вы записаны"))).toHaveLength(1);
+    expect(texts.filter((t) => t.includes("Вы записаны"))).toHaveLength(1);
     expect(texts.filter((t) => t.includes("только что заняли"))).toHaveLength(19);
   });
 

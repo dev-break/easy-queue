@@ -132,7 +132,7 @@ describe("справочники", () => {
     expect(created.status).toBe(201);
     const bot = new Bot();
     await bot.press("m:svc");
-    expect(bot.last().text).toContain("Стрижка новая: 8\u00a0000\u00a0₸, 30 мин");
+    expect(bot.last().text).toContain("Стрижка новая\n8\u00a0000\u00a0₸ · 30 мин");
     expect(bot.last().text).toContain("Консультация");
   });
 
@@ -236,7 +236,10 @@ describe("процедура записи организации", () => {
     const bot = new Bot();
     await bot.press(`b:t:1:1:${at(FRI, 15)}`);
     expect(bot.last().text).toContain("Ваш телефон?");
-    expect(bot.buttons().map((b) => b.callback_data)).toEqual(["m:menu"]); // обязательный вопрос нельзя пропустить
+    // Номер просим кнопкой Telegram; обязательный вопрос нельзя пропустить.
+    expect(bot.last().reply_markup!.keyboard).toEqual([
+      [{ text: "📱 Поделиться номером", request_contact: true, style: "primary" }], [{ text: "☰ Меню" }],
+    ]);
     await bot.press("q");
     expect(bot.last().text).toContain("Ваш телефон?");
     await bot.press(`b:t:1:1:${at(FRI, 15)}`);
@@ -335,9 +338,12 @@ describe("агрегатор ботов", () => {
     return { calls, doFetch, refuse: () => (refuseWebhook = true) };
   }
   const request = async (cookie: string, doFetch: typeof fetch, method: string, path: string, body?: unknown) => {
-    const r = await createApp({ now: NOW, telegramFetch: doFetch }).request(`https://bots.example/api${path}`, {
+    const deferred: Promise<unknown>[] = [];
+    const app = createApp({ now: NOW, model: null, telegramFetch: doFetch, defer: (w) => deferred.push(w) });
+    const r = await app.request(`https://bots.example/api${path}`, {
       method, headers: { "x-easyqueue-admin": "1", cookie }, ...(body !== undefined && { body: JSON.stringify(body) }),
     }, testEnv);
+    await Promise.all(deferred);
     return { status: r.status, body: (await r.json()) as any };
   };
 

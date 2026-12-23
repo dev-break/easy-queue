@@ -82,6 +82,10 @@ export interface Conversation {
   draft: Draft | null;
   unclearCount: number;
   operatorUntil: number;
+  /** сообщения бота, которые исчезнут при следующем ответе */
+  screens: number[];
+  /** под полем ввода сейчас видны кнопки бота */
+  keyboardShown: boolean;
 }
 
 /** Что именно подтверждает клиент. Условия записаны целиком, чтобы заметить их изменение. */
@@ -304,28 +308,32 @@ export class TenantRepo {
   async conversation(clientId: number, now: number): Promise<Conversation> {
     const row = await this.#db
       .prepare(
-        "SELECT draft, unclear_count, operator_until, updated_at FROM conversations WHERE business_id = ? AND client_id = ?",
+        "SELECT draft, unclear_count, operator_until, updated_at, screen FROM conversations WHERE business_id = ? AND client_id = ?",
       )
       .bind(this.#businessId, clientId)
-      .first<{ draft: string | null; unclear_count: number; operator_until: number; updated_at: number }>();
-    if (!row) return { draft: null, unclearCount: 0, operatorUntil: 0 };
+      .first<{ draft: string | null; unclear_count: number; operator_until: number; updated_at: number; screen: string | null }>();
+    if (!row) return { draft: null, unclearCount: 0, operatorUntil: 0, screens: [], keyboardShown: false };
+    const screen = row.screen ? (JSON.parse(row.screen) as { ids: number[]; keyboard: boolean }) : { ids: [], keyboard: false };
     const fresh = row.updated_at > now - DRAFT_TTL;
     return {
       draft: fresh && row.draft ? (JSON.parse(row.draft) as Draft) : null,
       unclearCount: fresh ? row.unclear_count : 0,
       operatorUntil: row.operator_until,
+      screens: screen.ids,
+      keyboardShown: screen.keyboard,
     };
   }
 
   async saveConversation(clientId: number, c: Conversation, now: number): Promise<void> {
     await this.#db
       .prepare(
-        `INSERT INTO conversations (business_id, client_id, draft, unclear_count, operator_until, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO conversations (business_id, client_id, draft, unclear_count, operator_until, updated_at, screen)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (business_id, client_id) DO UPDATE SET draft = excluded.draft,
-           unclear_count = excluded.unclear_count, operator_until = excluded.operator_until, updated_at = excluded.updated_at`,
+           unclear_count = excluded.unclear_count, operator_until = excluded.operator_until, updated_at = excluded.updated_at,
+           screen = excluded.screen`,
       )
-      .bind(this.#businessId, clientId, c.draft ? JSON.stringify(c.draft) : null, c.unclearCount, c.operatorUntil, now)
+      .bind(this.#businessId, clientId, c.draft ? JSON.stringify(c.draft) : null, c.unclearCount, c.operatorUntil, now, JSON.stringify({ ids: c.screens, keyboard: c.keyboardShown }))
       .run();
   }
 
@@ -420,13 +428,14 @@ export class TenantRepo {
   }
 
   async addUsage(day: string, u: { inputTokens: number; outputTokens: number; costMicro: number }, ownKey: boolean): Promise<void> {
+    const cost = ownKey ? "own_cost_micro" : "cost_micro";
     await this.#db
       .prepare(
-        `UPDATE llm_usage SET input_tokens = input_tokens + ?, output_tokens = output_tokens + ?,
-           ${ownKey ? "own_cost_micro = own_cost_micro" : "cost_micro = cost_micro"} + ?
-         WHERE business_id = ? AND client_id = 0 AND day = ?`,
+        `INSERT INTO llm_usage (business_id, client_id, day, input_tokens, output_tokens, ${cost}) VALUES (?, 0, ?, ?, ?, ?)
+         ON CONFLICT (business_id, client_id, day) DO UPDATE SET input_tokens = input_tokens + excluded.input_tokens,
+           output_tokens = output_tokens + excluded.output_tokens, ${cost} = ${cost} + excluded.${cost}`,
       )
-      .bind(u.inputTokens, u.outputTokens, u.costMicro, this.#businessId, day)
+      .bind(this.#businessId, day, u.inputTokens, u.outputTokens, u.costMicro)
       .run();
   }
 

@@ -5,7 +5,7 @@ import { addDays, shortDateParts } from "./dates.ts";
 const said = (o: object) =>
   JSON.stringify({
     intent: "unclear", language: "ru", service_id: null, staff_id: null, date: null, time: null,
-    time_from: null, time_to: null, current_booking_date: null, ...o,
+    time_from: null, time_to: null, current_booking_date: null, reply: null, ...o,
   });
 
 // Ближайшие рабочие дни (воскресенье выходной), не раньше завтрашнего.
@@ -57,7 +57,11 @@ async function settled(): Promise<void> {
   }
 }
 
-const transcript = async (chat: number) => (await sim<{ messages: Msg[] }>(`chat/${chat}`)).messages.filter((m) => !m.deleted);
+/** Эмулятор хранит разметку как текст, человек её не видит. */
+const plain = (text: string) => text.replace(/<[^>]+>/g, "").replaceAll("&amp;", "&");
+
+const transcript = async (chat: number) =>
+  (await sim<{ messages: Msg[] }>(`chat/${chat}`)).messages.filter((m) => !m.deleted).map((m) => ({ ...m, text: plain(m.text) }));
 
 /** Человек в личном чате с ботом. */
 class Person {
@@ -87,33 +91,38 @@ describe("клиент в Telegram", () => {
     const p = new Person(5001);
     expect((await p.say("/start")).text).toContain("Выберите язык");
     expect((await p.tap("Русский")).text).toContain("Салон «Демо»");
+    await p.tap("☰ Меню");
     expect((await p.tap("📅 Записаться")).text).toBe("Выберите услугу:");
     await p.tap("Стрижка · 7\u00a0000\u00a0₸");
-    await p.tap("Айгуль");
+    await p.tap("👤 Айгуль");
     await p.tap(shortDateParts(day1, "ru"));
     const proposal = await p.tap("10:00");
     expect(proposal.text).toContain("Проверьте запись");
-    expect((await p.tap("✅ Подтвердить")).text).toContain("вы записаны");
-    expect((await p.tap("🗒 Мои записи")).text).toContain("10:00 · Стрижка · Айгуль");
+    expect((await p.tap("✅ Подтвердить")).text).toContain("Вы записаны");
+    expect((await p.tap("🗒 Мои записи")).text).toMatch(/Стрижка[^]*10:00[^]*Айгуль/);
   });
 
   it("запись, перенос и отмена обычным текстом", async () => {
     const p = new Person(5002);
     expect((await p.say("Можно маникюр на 15?")).text).toContain("15:00");
-    expect((await p.say("да")).text).toContain("вы записаны");
+    expect((await p.say("да")).text).toContain("Вы записаны");
     expect((await p.say("перенесите, пожалуйста")).text).toContain("Перенести запись");
     expect((await p.tap("✅ Подтвердить")).text).toContain("перенесена");
     expect((await p.say("отмените")).text).toContain("Отменить эту запись?");
-    expect((await p.tap("✅ Подтвердить")).text).toContain("отменена");
+    expect((await p.tap("Да, отменить")).text).toContain("отменена");
+    // В переписке остались только итоги: записан, перенесена, отменена.
+    expect((await transcript(5002)).filter((m) => m.from === "bot").map((m) => m.text.split("\n")[0])).toEqual([
+      "🎉 Вы записаны!", "✅ Запись перенесена", "🗑 Запись отменена",
+    ]);
   });
 
   it("казахский и узбекский", async () => {
     const kk = new Person(5003);
     expect((await kk.say("Ертең шаш қиюға жазылайын")).text).toContain("Жазылуды тексеріңіз");
-    expect((await kk.say("иә")).text).toContain("сіз жазылдыңыз");
+    expect((await kk.say("иә")).text).toContain("Сіз жазылдыңыз");
     const uz = new Person(5004);
     expect((await uz.say("Ertaga soch olishga yozing")).text).toContain("Yozuvni tekshiring");
-    expect((await uz.tap("✅ Tasdiqlash")).text).toContain("siz yozildingiz");
+    expect((await uz.tap("✅ Tasdiqlash")).text).toContain("Siz yozildingiz");
   });
 
   it("одновременные подтверждения одного времени по HTTP: успешно только одно", async () => {
@@ -122,6 +131,7 @@ describe("клиент в Telegram", () => {
     for (const p of people) {
       await p.say("/start");
       await p.tap("Русский");
+      await p.tap("☰ Меню");
       await p.tap("📅 Записаться");
       await p.tap("Маникюр · 9\u00a0000\u00a0₸");
       await p.tap(shortDateParts(day3, "ru"));
@@ -149,7 +159,7 @@ describe("клиент в Telegram", () => {
       }),
     );
     const texts = await Promise.all(people.map(async (p) => (await transcript(p.id)).map((m) => m.text).join("\n")));
-    expect(texts.filter((t) => t.includes("вы записаны"))).toHaveLength(1);
+    expect(texts.filter((t) => t.includes("Вы записаны"))).toHaveLength(1);
     expect(texts.filter((t) => t.includes("только что заняли"))).toHaveLength(7);
   });
 
@@ -164,7 +174,7 @@ describe("клиент в Telegram", () => {
         reply_to_message_id: forwarded.message_id,
       }).then(settled);
     await answer("Разберёмся сегодня");
-    expect((await p.last()).text).toBe("Оператор: Разберёмся сегодня");
+    expect((await p.last()).text).toBe("👤 Оператор: Разберёмся сегодня");
     await answer("/close");
     expect((await p.last()).text).toContain("завершил диалог");
     expect((await p.say("привет")).text).toContain("Чем помочь?");
@@ -188,6 +198,6 @@ describe("клиент в Telegram", () => {
     await p.tap("Окрашивание · 20\u00a0000\u00a0₸");
     await p.tap(shortDateParts(day2, "ru"));
     await p.tap("14:00");
-    expect((await p.tap("✅ Подтвердить")).text).toContain("вы записаны");
+    expect((await p.tap("✅ Подтвердить")).text).toContain("Вы записаны");
   });
 });

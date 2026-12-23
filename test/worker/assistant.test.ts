@@ -17,7 +17,7 @@ beforeEach(async () => {
 describe("диалог с моделью", () => {
   it("полный запрос сразу приводит к подтверждению, но не к записи", async () => {
     await bot.text("запишите на стрижку завтра в 15", 100, { intent: "book", service_id: 1, date: FRI, time: "15:00" });
-    expect(bot.last().text).toContain("пт 25.12, 15:00");
+    expect(bot.last().text).toContain("пятница, 25 декабря\n🕒 15:00–16:00");
     expect(await count(active)).toBe(0);
     await bot.text("да");
     expect(bot.requests).toHaveLength(1); // «да» обрабатывает сервер, а не модель
@@ -39,7 +39,7 @@ describe("диалог с моделью", () => {
   it("выбор услуги кнопкой не теряет день и время из текста", async () => {
     await bot.text("запишите завтра в 15", 100, { intent: "book", date: FRI, time: "15:00" });
     await bot.press("b:s:1");
-    expect(bot.last().text).toContain("пт 25.12, 15:00");
+    expect(bot.last().text).toContain("пятница, 25 декабря\n🕒 15:00–16:00");
     bot.confirmButton();
   });
 
@@ -89,7 +89,7 @@ describe("диалог с моделью", () => {
   it("цены берутся из базы, а язык из сообщения", async () => {
     await env.DB.prepare("UPDATE services SET price = 8500 WHERE id = 1").run();
     await bot.text("Shash qiyu qansha turady", 100, { intent: "services", service_id: 1, language: "kk" });
-    expect(bot.last().text).toBe("Шаш қию: 8\u00a0500\u00a0₸, 60 мин");
+    expect(bot.last().text).toBe("Шаш қию\n8\u00a0500\u00a0₸ · 60 мин");
     await bot.text("soch olish", 101, { intent: "services", service_id: 1, language: "uz" });
     expect(bot.last(101).text).toContain("Soch olish");
   });
@@ -145,7 +145,7 @@ describe("оператор", () => {
     expect(bot.last(GROUP).text).toContain("мне испортили волосы");
     const { message_id } = (await env.DB.prepare("SELECT message_id FROM operator_messages").first<{ message_id: number }>())!;
     await reply("Приносим извинения", message_id, 1);
-    expect(bot.last().text).toBe("Оператор: Приносим извинения");
+    expect(bot.last().text).toBe("👤 Оператор: Приносим извинения");
     await bot.text("жду звонка");
     expect(bot.last(GROUP).text).toContain("жду звонка");
     expect(bot.requests).toHaveLength(1); // во время разговора с оператором модель не вызывается

@@ -26,6 +26,8 @@
     // Любой сервис с методом /chat/completions: OpenRouter, свой сервер vLLM и т. п.
     "LLM_BASE_URL": "https://openrouter.ai/api/v1",
     "LLM_MODEL": "anthropic/claude-haiku-5.5",
+    // Приветствие пишется один раз на организацию, поэтому здесь важнее язык, чем цена.
+    "LLM_WRITER_MODEL": "anthropic/claude-sonnet-5.6",
     // Дополнительные поля запроса. Для OpenRouter: только провайдеры, которые не собирают данные
     // и поддерживают JSON-схему.
     "LLM_EXTRA_BODY": "{\"provider\":{\"data_collection\":\"deny\",\"require_parameters\":true},\"reasoning\":{\"effort\":\"low\"}}",

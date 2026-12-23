@@ -17,7 +17,7 @@
     "test:e2e": "npm run build:admin && vitest run --config vitest.e2e.config.ts",
     "stand": "npm run build:admin && node scripts/stand.ts",
     "tgfake:install": "GOBIN=$PWD/.tools go install github.com/EvilFreelancer/tgfake/cmd/tgfake@v1.8.0",
-    "build:admin": "vite build --config admin/vite.config.ts && cp admin/_headers dist/client/_headers",
+    "build:admin": "vite build --config admin/vite.config.ts && cp admin/_headers dist/client/_headers && cp admin/apple-touch-icon.png dist/client/favicon.ico",
     "build:self-host": "npm run build:admin && node self-host/build.ts",
     "demo:docker": "docker compose -f compose.demo.yaml up --build",
     "dev:admin": "vite --config admin/vite.config.ts"

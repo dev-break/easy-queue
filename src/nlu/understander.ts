@@ -24,6 +24,13 @@ interface Deps {
   now: number;
 }
 
+/** Поймёт ли бот свободный текст прямо сейчас. От этого зависит, показывать ли сразу все кнопки. */
+export async function assistantReady({ env, model, businessId }: Pick<Deps, "env" | "model" | "businessId">): Promise<boolean> {
+  if (model !== undefined) return model !== null;
+  const { settings, apiKey, ownKey } = await effectiveModel(env, businessId);
+  return settings.enabled && apiKey !== null && !(await env.KV.get(downKey(ownKey ? businessId : PLATFORM)));
+}
+
 export interface Understood {
   result: Understanding;
   /** true: модель не использовалась, распознана только тема */

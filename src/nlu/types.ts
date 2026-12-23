@@ -27,6 +27,7 @@ export const ModelOutput = z.object({
   time_from: z.string().nullable(),
   time_to: z.string().nullable(),
   current_booking_date: z.string().nullable(),
+  reply: z.string().nullable(),
 });
 export type ModelOutput = z.infer<typeof ModelOutput>;
 
@@ -44,6 +45,8 @@ export interface Understanding {
   timeTo: number | null;
   /** дата уже существующей записи, которую переносят или отменяют */
   currentBookingDate: string | null;
+  /** живая фраза от модели над ответом бота; null: не нужна или не прошла проверку */
+  phrase: string | null;
 }
 
 /** Всё, что уходит внешнему сервису. Данных о клиенте здесь нет намеренно. */
@@ -66,17 +69,31 @@ export interface NluRequest {
   } | null;
 }
 
-export interface NluResult {
-  output: ModelOutput;
-  inputTokens: number;
+export interface Usage {  inputTokens: number;
   outputTokens: number;
   /** миллионные доли доллара; 0, если сервис не сообщает стоимость */
   costMicro: number;
 }
 
+export interface NluResult extends Usage {
+  output: ModelOutput;
+}
+
+/** Из чего модель пишет приветствие. О клиентах здесь ничего нет. */
+export interface GreetingRequest {
+  name: string;
+  description: string | null;
+  /** названия на языках, на которых они заполнены */
+  services: Partial<Record<Locale, string>>[];
+}
+export const GreetingOutput = z.object({ ru: z.string(), kk: z.string(), uz: z.string(), en: z.string() });
+export type GreetingOutput = z.infer<typeof GreetingOutput>;
+
 /** Точка подключения поставщика модели. Логика бронирования о поставщике ничего не знает. */
 export interface LanguageModel {
   understand(request: NluRequest): Promise<NluResult>;
+  /** Приветствие организации сразу на всех языках. */
+  greet(request: GreetingRequest): Promise<Usage & { output: GreetingOutput }>;
 }
 
 /** outage: сервис недоступен; bad_output: ответил, но результат непригоден. */

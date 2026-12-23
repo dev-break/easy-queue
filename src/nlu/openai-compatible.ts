@@ -1,7 +1,8 @@
 import OpenAI from "openai";
 import { zodResponseFormat } from "openai/helpers/zod";
-import { SYSTEM_PROMPT, userPrompt } from "./prompt.ts";
-import { type LanguageModel, ModelError, ModelOutput, type NluRequest, type NluResult } from "./types.ts";
+import type { z } from "zod";
+import { GREETING_PROMPT, greetingPrompt, SYSTEM_PROMPT, userPrompt } from "./prompt.ts";
+import { GreetingOutput, type GreetingRequest, type LanguageModel, ModelError, ModelOutput, type NluRequest, type Usage } from "./types.ts";
 
 export interface OpenAiCompatibleOptions {
   baseUrl: string;
@@ -13,8 +14,17 @@ export interface OpenAiCompatibleOptions {
   fetch?: typeof fetch;
 }
 
-const RESPONSE_FORMAT = zodResponseFormat(ModelOutput, "client_message");
 const ATTEMPTS = 2;
+const GREETING_TIMEOUT_MS = 20_000;
+
+interface Task<T> {
+  name: string;
+  schema: z.ZodType<T>;
+  system: string;
+  user: string;
+  maxTokens: number;
+  timeoutMs: number;
+}
 
 /** Любой сервис с методом POST /chat/completions и ответом по JSON-схеме: OpenRouter, OpenAI, vLLM. */
 export class OpenAiCompatibleModel implements LanguageModel {
@@ -31,13 +41,25 @@ export class OpenAiCompatibleModel implements LanguageModel {
     });
   }
 
-  async understand(request: NluRequest): Promise<NluResult> {
+  understand(request: NluRequest) {
+    return this.#run<ModelOutput>({
+      name: "client_message", schema: ModelOutput, system: SYSTEM_PROMPT, user: userPrompt(request), maxTokens: 2000, timeoutMs: this.#o.timeoutMs,
+    });
+  }
+
+  greet(request: GreetingRequest) {
+    return this.#run<GreetingOutput>({
+      name: "greeting", schema: GreetingOutput, system: GREETING_PROMPT, user: greetingPrompt(request), maxTokens: 5000, timeoutMs: GREETING_TIMEOUT_MS,
+    });
+  }
+
+  async #run<T>(task: Task<T>): Promise<Usage & { output: T }> {
     // Общий срок на все попытки.
-    const signal = AbortSignal.timeout(this.#o.timeoutMs);
+    const signal = AbortSignal.timeout(task.timeoutMs);
     let last: ModelError | undefined;
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       try {
-        return await this.#call(request, signal);
+        return await this.#call(task, signal);
       } catch (error) {
         last = toModelError(error, signal.aborted);
         if (signal.aborted || !isRetryable(last)) break;
@@ -46,18 +68,18 @@ export class OpenAiCompatibleModel implements LanguageModel {
     throw last;
   }
 
-  async #call(request: NluRequest, signal: AbortSignal): Promise<NluResult> {
+  async #call<T>(task: Task<T>, signal: AbortSignal): Promise<Usage & { output: T }> {
     const completion = await this.#client.chat.completions.create(
       {
         ...this.#o.extraBody,
         model: this.#o.model,
-        max_tokens: 2000,
+        max_tokens: task.maxTokens,
         stream: false,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userPrompt(request) },
+          { role: "system", content: task.system },
+          { role: "user", content: task.user },
         ],
-        response_format: RESPONSE_FORMAT,
+        response_format: zodResponseFormat(task.schema, task.name),
       },
       { signal },
     );
@@ -69,7 +91,7 @@ export class OpenAiCompatibleModel implements LanguageModel {
       throw new ModelError("bad_output", `finish_${choice.finish_reason}`);
     }
     return {
-      output: parseOutput(choice.message?.content ?? ""),
+      output: parseOutput(choice.message?.content ?? "", task.schema),
       inputTokens: completion.usage?.prompt_tokens ?? 0,
       outputTokens: completion.usage?.completion_tokens ?? 0,
       // Поля cost нет в OpenAI, его добавляет OpenRouter.
@@ -78,7 +100,7 @@ export class OpenAiCompatibleModel implements LanguageModel {
   }
 }
 
-function parseOutput(content: string): ModelOutput {
+function parseOutput<T>(content: string, schema: z.ZodType<T>): T {
   // Некоторые модели оборачивают JSON в ```json, даже когда задана схема.
   const json = content.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
   let value: unknown;
@@ -87,7 +109,7 @@ function parseOutput(content: string): ModelOutput {
   } catch {
     throw new ModelError("bad_output", "invalid_json");
   }
-  const parsed = ModelOutput.safeParse(value);
+  const parsed = schema.safeParse(value);
   if (!parsed.success) throw new ModelError("bad_output", "schema_mismatch");
   return parsed.data;
 }
