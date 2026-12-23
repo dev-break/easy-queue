@@ -2,6 +2,7 @@
   "name": "easyqueue-assistant",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.19"
