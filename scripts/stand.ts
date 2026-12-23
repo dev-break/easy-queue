@@ -47,6 +47,13 @@ async function freePort(): Promise<number> {
   });
 }
 
+async function isFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const server = createServer().once("error", () => resolve(false));
+    server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
+  });
+}
+
 async function waitFor(url: string, child: ChildProcess, log: () => string): Promise<void> {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
@@ -150,11 +157,15 @@ ${history}`,
 
 if (import.meta.main) {
   const port = (name: string, fallback: number) => Number(process.env[name] || fallback);
-  const stand = await startStand({
-    telegramPort: port("TGFAKE_PORT", 18790),
-    workerPort: port("APP_PORT", 8787),
-    dataDir: join(ROOT, ".wrangler/stand"),
-  });
+  const telegramPort = port("TGFAKE_PORT", 18790);
+  const workerPort = port("APP_PORT", 8787);
+  for (const p of [telegramPort, workerPort]) {
+    if (await isFree(p)) continue;
+    console.error(`Порт ${p} занят. Скорее всего, стенд уже запущен в другой вкладке: остановите его там (Ctrl+C).
+Или запустите второй на других портах: APP_PORT=8788 TGFAKE_PORT=18791 npm run stand`);
+    process.exit(1);
+  }
+  const stand = await startStand({ telegramPort, workerPort, dataDir: join(ROOT, ".wrangler/stand") });
   console.log(`Чат с ботом:  ${stand.telegram}/
 Админка:      ${stand.worker}/admin/
 Ключ входа:   ${stand.adminKey}
