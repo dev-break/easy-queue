@@ -9,7 +9,16 @@
 Клиент пишет обычным сообщением: «хочу подстричься завтра после обеда».<br>
 Бот понимает, предлагает свободное время, записывает и заполняет расписание.
 
-[Попробовать](#попробовать-за-пять-минут) · [Как это работает](#как-это-работает) · [Установка](docs/SETUP.md) · [Тестирование](docs/TEST_REPORT.md)
+### Попробуйте прямо сейчас
+
+[![Автосервис: @easyqueue1bot](https://img.shields.io/badge/Автосервис-@easyqueue1bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/easyqueue1bot)
+[![Барбершоп: @easyqueue2bot](https://img.shields.io/badge/Барбершоп-@easyqueue2bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/easyqueue2bot)
+[![Админка: easyqueue.devbreak.dev](https://img.shields.io/badge/Админка-easyqueue.devbreak.dev-0A6F8C?style=for-the-badge)](https://easyqueue.devbreak.dev)
+
+Боты тестовые и работают всегда. Напишите, например, «можно поменять масло в субботу?»<br>
+или «хочу стрижку завтра вечером», на любом из четырёх языков.
+
+[Запустить у себя](#запустить-у-себя-за-пять-минут) · [Как это работает](#как-это-работает) · [Установка](docs/SETUP.md) · [Тестирование](docs/TEST_REPORT.md)
 
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-F38020?logo=cloudflare&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
@@ -20,7 +29,7 @@
 
 </div>
 
-> **In short:** a self-hostable platform of Telegram booking bots. Clients write in plain Russian, Kazakh, Uzbek or English; an LLM only parses the request, while the server checks the schedule and makes the booking. Runs on Cloudflare Workers or in Docker. The admin panel is available in all four languages; the documentation is in Russian.
+> **In short:** a self-hostable platform of Telegram booking bots. Clients write in plain Russian, Kazakh, Uzbek or English; an LLM only parses the request, while the server checks the schedule and makes the booking. Runs on Cloudflare Workers or in Docker. The admin panel is available in all four languages; the documentation is in Russian. **Try it live:** [@easyqueue1bot](https://t.me/easyqueue1bot) (car service) and [@easyqueue2bot](https://t.me/easyqueue2bot) (barbershop).
 
 ## Что умеет
 
@@ -66,7 +75,17 @@ EasyQueue подходит всем, кто принимает по записи
 
 </details>
 
-## Попробовать за пять минут
+## Живое демо
+
+| | Ссылка | Что попробовать |
+|---|---|---|
+| **Автосервис «Темірқазық»** | [@easyqueue1bot](https://t.me/easyqueue1bot) | «Что-то стучит в машине, можно на диагностику?» |
+| **Барбершоп «Жігіт»** | [@easyqueue2bot](https://t.me/easyqueue2bot) | «Ертең кешке шаш қидырғым келеді» |
+| **Админка** | [easyqueue.devbreak.dev](https://easyqueue.devbreak.dev) | Страница входа открыта всем, дальше нужен ключ |
+
+Записывайтесь, переносите и отменяйте смело: организации вымышленные, никто вас не ждёт. Имя из Telegram и сами записи видны в админке демо, поэтому не пишите ботам личных данных. Посмотреть админку изнутри можно на [своей копии](#запустить-у-себя-за-пять-минут).
+
+## Запустить у себя за пять минут
 
 Настоящий Telegram не нужен: вместе с проектом запускается его эмулятор [tgfake](https://github.com/EvilFreelancer/tgfake) и демо-организация с историей записей.
 
