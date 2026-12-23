@@ -1,3 +1,4 @@
+import { Cpu, LoaderCircle, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import { api, useData } from "./api.ts";
 import { usd } from "./format.ts";
@@ -24,10 +25,10 @@ export function ModelPicker(props: { value: string; saved: string; onChange: (id
 
   return (
     <>
-      <div>
-        <h3>{current?.name ?? props.value}</h3>
-        <p className="muted"><code>{props.value}</code>{current && ` · ${priceText(current)} за 1000 сообщений`}</p>
-        {props.value !== props.saved && <p><Badge kind="warn">не сохранено</Badge> <span className="muted">сейчас работает {props.saved}</span></p>}
+      <div className="model-now">
+        <span className="avatar" style={{ "--tone": "var(--accent-soft)", "--size": "48px", color: "var(--accent)" } as React.CSSProperties}><Cpu size={24} /></span>
+        <div><h3>{current?.name ?? props.value}</h3>
+        <p className="muted"><code>{props.value}</code>{current && ` · ${priceText(current)} за 1000 сообщений`}</p></div>
       </div>
       <Field label="Выбрать другую" error={props.error} hint={`Модели сервиса ${props.service}, которые умеют отвечать по схеме. Справа: примерная цена 1000 сообщений.`}>
         {(id) => <input id={id} type="search" placeholder="Например, haiku или gemini" value={query} onChange={(e) => setQuery(e.target.value)}
@@ -50,7 +51,7 @@ export function ModelPicker(props: { value: string; saved: string; onChange: (id
         <button type="button" disabled={test.busy || !props.canTest} onClick={() => test.submit(async () => {
           const model = props.value;
           setResults({ model, rows: await api<TestResult[]>(props.testPath, "POST", { model }) });
-        })}>{test.busy ? "Проверяю…" : "Проверить модель"}</button>
+        })}>{test.busy ? <LoaderCircle size={17} className="spin" /> : <Play size={17} />}Проверить модель</button>
         <span className="hint">{props.canTest ? "По одной фразе на четырёх языках. Стоит доли цента." : "Для проверки сохраните API-ключ."}</span>
       </div>
       {test.error && <p className="error-text" role="alert">{test.error}</p>}
@@ -61,7 +62,7 @@ export function ModelPicker(props: { value: string; saved: string; onChange: (id
           <tbody>{results.rows.map((r) => (
             <tr key={r.locale}>
               <td>{r.text}</td>
-              <td>{r.ok ? <Badge kind="good">✓ верно</Badge> : <Badge kind="warn">✕ {r.error ? "нет ответа" : "неверно"}</Badge>}{r.error && <small>{r.error}</small>}</td>
+              <td>{r.ok ? <Badge kind="good">верно</Badge> : <Badge kind="warn">{r.error ? "нет ответа" : "неверно"}</Badge>}{r.error && <small>{r.error}</small>}</td>
               <td className="num">{(r.ms / 1000).toFixed(1).replace(".", ",")} с</td>
             </tr>
           ))}</tbody>

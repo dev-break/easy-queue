@@ -400,6 +400,7 @@ describe("агрегатор ботов", () => {
     expect(await effectiveModel(testEnv, "demo-barber")).toMatchObject({ apiKey: "shared-llm-key", ownKey: false });
     const shown = JSON.stringify((await request(owner.cookie, fakeTelegram().doFetch, "GET", "/b/demo-salon/connections")).body);
     expect(shown).toContain("1234");
+    expect(JSON.parse(shown)).toMatchObject({ model_ready: true, api_key_hint: "1234" });
     for (const secret of ["own-key", "shared-llm-key", "1:SALON"]) expect(shown).not.toContain(secret);
     await owner.call("DELETE", "/b/demo-salon/api-key");
     expect(await effectiveModel(testEnv, "demo-salon")).toMatchObject({ apiKey: "shared-llm-key" });

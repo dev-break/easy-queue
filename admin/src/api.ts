@@ -69,6 +69,30 @@ export interface Service {
   upcoming: number;
 }
 
+export interface Booking {
+  id: number;
+  start_at: number;
+  end_at: number;
+  status: "confirmed" | "cancelled";
+  price: number;
+  currency: string;
+  service: string;
+  staff: string;
+  client: string | null;
+  created_at: number;
+  answers: { question: string; answer: string }[];
+}
+
+export interface ConnectionsInfo {
+  bot: { username: string | null; token_hint: string; webhook: { ok: boolean; pending: number; last_error: string | null; last_error_at: number | null } | null } | null;
+  operators: boolean;
+  api_key_hint: string | null;
+  own_model: string | null;
+  shared_model: string;
+  model_ready: boolean;
+  service: string;
+}
+
 export interface Shift {
   weekday: number;
   start_min: number;

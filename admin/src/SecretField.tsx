@@ -1,6 +1,7 @@
+import { ShieldCheck } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { api } from "./api.ts";
-import { Badge, Confirm, TextField, useSubmit, useToast } from "./ui.tsx";
+import { Confirm, SubmitButton, TextField, useSubmit, useToast } from "./ui.tsx";
 
 /** Ключ или токен: показываем только последние символы, заменить можно, прочитать обратно нельзя. */
 export function SecretField(props: {
@@ -26,7 +27,7 @@ export function SecretField(props: {
     <>
       {props.saved && (
         <div className="actions">
-          <span>{props.label}: <code>····{props.saved}</code> <Badge kind="good">сохранён</Badge></span>
+          <span style={{ marginRight: "auto" }}><ShieldCheck size={18} style={{ verticalAlign: "-4px", color: "var(--good)" }} /> {props.label}: <code>····{props.saved}</code></span>
           {!editing && <button type="button" className="quiet" onClick={() => setEditing(true)}>Заменить</button>}
           <button type="button" className="quiet danger" onClick={() => setRemoving(true)}>{props.removeAction}</button>
         </div>
@@ -36,7 +37,7 @@ export function SecretField(props: {
           <TextField label={props.saved ? `Новый ${props.label.toLowerCase()}` : props.label} type="password" value={value} onChange={setValue}
             placeholder={props.placeholder} hint={props.hint} error={fields[props.field] ?? error ?? undefined} />
           <div className="actions">
-            <button className="primary" disabled={busy || !value.trim()}>{busy ? "Проверяю…" : props.submitText}</button>
+            <SubmitButton busy={busy} disabled={!value.trim()}>{props.submitText}</SubmitButton>
             {editing && <button type="button" onClick={() => { setEditing(false); setValue(""); }}>Не менять</button>}
           </div>
         </form>

@@ -19,7 +19,8 @@
     "tgfake:install": "GOBIN=$PWD/.tools go install github.com/EvilFreelancer/tgfake/cmd/tgfake@v1.8.0",
     "build:admin": "vite build --config admin/vite.config.ts && cp admin/_headers dist/client/_headers",
     "build:self-host": "npm run build:admin && node self-host/build.ts",
-    "demo:docker": "docker compose -f compose.demo.yaml up --build"
+    "demo:docker": "docker compose -f compose.demo.yaml up --build",
+    "dev:admin": "vite --config admin/vite.config.ts"
   },
   "dependencies": {
     "miniflare": "5.20261217.1"
@@ -27,6 +28,8 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@fontsource-variable/geologica": "^5.3.1",
+    "@fontsource-variable/golos-text": "^5.3.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -34,6 +37,7 @@
     "esbuild": "0.28.2",
     "grammy": "^1.48.0",
     "hono": "^5.0.5",
+    "lucide-react": "^1.96.0",
     "openai": "^7.82.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,5 +1,7 @@
-import { type ReactNode, useCallback, useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { type CSSProperties, type ReactNode, useCallback, useState } from "react";
 import { num, shortDay } from "./format.ts";
+import { CardHead } from "./ui.tsx";
 
 export interface Series<K extends string> {
   key: K;
@@ -14,7 +16,7 @@ function niceMax(value: number): number {
   return [1, 2, 4, 5, 8, 10].map((m) => m * power).find((m) => m >= value && m % 4 === 0) ?? Math.ceil(value / (4 * power)) * 4 * power;
 }
 
-const HEIGHT = 200;
+const HEIGHT = 220;
 const PAD = { top: 12, right: 4, bottom: 24, left: 36 };
 
 /** Столбец с закруглённым верхом и прямым основанием. */
@@ -79,7 +81,7 @@ export function ColumnChart<K extends string>(props: { title: string; data: ({ d
                 {parts.map((s, j) => {
                   const bottom = y(base) - (j > 0 ? 2 : 0);
                   base += d[s.key];
-                  return <path key={s.key} className={`fill s${s.slot}`} d={columnPath(x, y(base), barW, Math.max(1, bottom - y(base)), j === parts.length - 1)} />;
+                  return <path key={s.key} className={`fill s${s.slot}`} style={{ "--i": i, "--base": `${y(0)}px` } as CSSProperties} d={columnPath(x, y(base), barW, Math.max(1, bottom - y(base)), j === parts.length - 1)} />;
                 })}
                 {(data.length - 1 - i) % labelEvery === 0 && (
                   <text x={Math.min(x + barW / 2, width - 24)} y={HEIGHT - 6} textAnchor="middle">{shortDay(d.day)}</text>
@@ -105,10 +107,10 @@ export function BarList(props: { title: string; data: { name: string; n: number 
   return (
     <ChartCard title={props.title} empty={props.data.length === 0 ? props.empty : undefined}>
       <ul className="bars" aria-label={`${props.title}, ${props.unit}`}>
-        {props.data.map((d) => (
+        {props.data.map((d, i) => (
           <li key={d.name}>
-            <span className="name">{d.name}</span>
-            <span className="bar-row"><i className="bar s1" style={{ width: `calc((100% - 56px) * ${d.n / max})` }} /><b>{num(d.n)}</b></span>
+            <span>{d.name}</span><b>{num(d.n)}</b>
+            <span className="rail"><i className="bar s1" style={{ width: `${(d.n / max) * 100}%`, "--i": i } as CSSProperties} /></span>
           </li>
         ))}
       </ul>
@@ -119,10 +121,9 @@ export function BarList(props: { title: string; data: { name: string; n: number 
 function ChartCard(props: { title: string; legend?: ReactNode; table?: ReactNode; empty?: string; children: ReactNode }) {
   return (
     <section className="card">
-      <h2>{props.title}</h2>
+      <CardHead title={props.title}>{!props.empty && props.legend && <div className="legend">{props.legend}</div>}</CardHead>
       {props.empty ? <p className="muted">{props.empty}</p> : (
         <>
-          {props.legend && <div className="legend">{props.legend}</div>}
           {props.children}
           {props.table && <details><summary>Таблица</summary><div className="table-wrap">{props.table}</div></details>}
         </>
@@ -131,6 +132,20 @@ function ChartCard(props: { title: string; legend?: ReactNode; table?: ReactNode
   );
 }
 
-export function Tile(props: { label: string; value: string; note?: ReactNode }) {
-  return <div className="card tile"><span className="muted">{props.label}</span><strong>{props.value}</strong>{props.note && <small>{props.note}</small>}</div>;
+/** Линия без осей: только форма изменения. Точные числа есть на графике рядом. */
+function Spark({ data }: { data: number[] }) {
+  const max = Math.max(1, ...data);
+  const line = data.map((v, i) => `${i === 0 ? "M" : "L"}${(i / Math.max(1, data.length - 1)) * 100},${38 - (v / max) * 32}`).join("");
+  return <svg className="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden><path d={`${line}V40H0Z`} /><path d={line} /></svg>;
+}
+
+export function Tile(props: { icon: LucideIcon; label: string; value: ReactNode; note?: ReactNode; trend?: number[] }) {
+  return (
+    <div className="card tile">
+      <span className="tile-label"><props.icon size={18} />{props.label}</span>
+      <strong>{props.value}</strong>
+      {props.note && <small>{props.note}</small>}
+      {props.trend && props.trend.some(Boolean) && <Spark data={props.trend} />}
+    </div>
+  );
 }

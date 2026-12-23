@@ -42,3 +42,19 @@ export function timeToMin(value: string, isEnd = false): number {
   const total = h * 60 + m;
   return isEnd && total === 0 ? 1440 : total;
 }
+
+const hm = new Map<string, Intl.DateTimeFormat>();
+/** Местные дата и минуты от полуночи */
+export function localTime(epoch: number, timeZone: string): { date: string; minutes: number } {
+  let f = hm.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-CA", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    hm.set(timeZone, f);
+  }
+  const p = Object.fromEntries(f.formatToParts(epoch * 1000).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+/** 1 = понедельник */
+export const weekdayOf = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+export const shiftDate = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

@@ -1,33 +1,63 @@
+import { CalendarRange, ChevronLeft, ChevronRight, Rows3 } from "lucide-react";
 import { useState } from "react";
-import { api, useData } from "../api.ts";
-import { at, dateIn, longDay, money, plural, time } from "../format.ts";
+import { type Booking, type Staff, useData } from "../api.ts";
+import { BookingDialog } from "../BookingDialog.tsx";
+import { DayBoard } from "../DayBoard.tsx";
+import { capitalize, dateIn, localTime, longDay, money, plural, shiftDate, time } from "../format.ts";
 import type { PageProps } from "../main.tsx";
-import { Badge, Confirm, Loaded, PageHead, SelectField, TextField, useToast } from "../ui.tsx";
-
-interface Booking {
-  id: number; start_at: number; end_at: number; status: "confirmed" | "cancelled";
-  price: number; currency: string; service: string; staff: string; client: string | null;
-  answers: { question: string; answer: string }[];
-}
+import { Badge, Empty, Loaded, PageHead, Segmented, SelectField, TextField } from "../ui.tsx";
 
 export function Bookings({ business }: PageProps) {
+  const [view, setView] = useState<"day" | "list">("day");
+  return (
+    <>
+      <PageHead title="Записи">
+        <Segmented label="Вид" value={view} onChange={setView} options={[["day", <><CalendarRange size={17} />День</>], ["list", <><Rows3 size={17} />Список</>]]} />
+      </PageHead>
+      {view === "day" ? <Day business={business} /> : <List business={business} />}
+    </>
+  );
+}
+
+function Day({ business }: Pick<PageProps, "business">) {
+  const tz = business.timezone;
+  const today = dateIn(tz);
+  const [date, setDate] = useState(today);
+  const [picked, setPicked] = useState<Booking | null>(null);
+  const state = useData<Booking[]>(`/b/${business.id}/bookings?from=${date}&to=${date}`);
+  const staff = useData<Staff[]>(`/b/${business.id}/staff`);
+  const count = (state.data ?? []).filter((b) => b.status === "confirmed").length;
+  return (
+    <section className="card">
+      <div className="card-head">
+        <div><h2 style={{ fontSize: 19 }}>{capitalize(longDay(date))}</h2><p className="muted">{count === 0 ? "Записей нет" : plural(count, "запись", "записи", "записей")}</p></div>
+        <div className="day-nav">
+          {date !== today && <button type="button" className="quiet" onClick={() => setDate(today)}>Сегодня</button>}
+          <button type="button" className="icon" aria-label="Предыдущий день" onClick={() => setDate(shiftDate(date, -1))}><ChevronLeft size={22} /></button>
+          <input type="date" aria-label="День" value={date} style={{ width: 160 }} onChange={(e) => e.target.value && setDate(e.target.value)} />
+          <button type="button" className="icon" aria-label="Следующий день" onClick={() => setDate(shiftDate(date, 1))}><ChevronRight size={22} /></button>
+        </div>
+      </div>
+      <Loaded state={staff} height={220}>
+        {(members) => <div className={state.loading ? "stale" : undefined}><DayBoard key={date} date={date} tz={tz} staff={members} bookings={state.data ?? []} onPick={setPicked} /></div>}
+      </Loaded>
+      {state.error && <p className="error-text" role="alert">{state.error}</p>}
+      {picked && <BookingDialog businessId={business.id} tz={tz} booking={picked} onClose={() => setPicked(null)} onChanged={state.reload} />}
+    </section>
+  );
+}
+
+function List({ business }: Pick<PageProps, "business">) {
   const tz = business.timezone;
   const [from, setFrom] = useState(dateIn(tz));
   const [to, setTo] = useState(dateIn(tz, 6));
   const [staff, setStaff] = useState("");
   const [showCancelled, setShowCancelled] = useState(false);
-  const [cancelling, setCancelling] = useState<Booking | null>(null);
+  const [picked, setPicked] = useState<{ booking: Booking; cancelling: boolean } | null>(null);
   const state = useData<Booking[]>(`/b/${business.id}/bookings?from=${from}&to=${to}`);
-  const toast = useToast();
-  const setRange = (a: number, b: number) => { setFrom(dateIn(tz, a)); setTo(dateIn(tz, b)); };
 
   return (
     <>
-      <PageHead title="Записи">
-        <button type="button" onClick={() => setRange(0, 0)}>Сегодня</button>
-        <button type="button" onClick={() => setRange(0, 6)}>Неделя вперёд</button>
-        <button type="button" onClick={() => setRange(-30, -1)}>Прошлые 30 дней</button>
-      </PageHead>
       <div className="cols filters">
         <TextField label="С" type="date" value={from} onChange={(v) => { if (v) { setFrom(v); if (v > to) setTo(v); } }} />
         <TextField label="По" type="date" value={to} onChange={(v) => { if (v) { setTo(v); if (v < from) setFrom(v); } }} />
@@ -36,50 +66,37 @@ export function Bookings({ business }: PageProps) {
         <SelectField label="Показывать" value={showCancelled ? "all" : "active"} onChange={(v) => setShowCancelled(v === "all")}
           options={[["active", "Только действующие"], ["all", "Вместе с отменёнными"]]} />
       </div>
-      <Loaded state={state}>
+      <Loaded state={state} height={360}>
         {(all) => {
           const shown = all.filter((b) => (!staff || b.staff === staff) && (showCancelled || b.status === "confirmed"));
-          const dayOf = (b: Booking) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(b.start_at * 1000);
-          const days = [...new Set(shown.map(dayOf))].map((day) => [day, shown.filter((b) => dayOf(b) === day)] as const);
-          if (shown.length === 0) return <p className="muted">За эти дни записей нет.</p>;
-          return (
-            <div className="stack">
-              {days.map(([day, bookings]) => (
-                <section className="card" key={day}>
-                  <h2>{longDay(day)} <span className="muted">· {plural(bookings.filter((b) => b.status === "confirmed").length, "запись", "записи", "записей")}</span></h2>
-                  <table className="bookings cards-on-phone">
-                    <thead><tr><th>Время</th><th>Услуга</th><th>Клиент</th><th className="num">Цена</th><th /></tr></thead>
-                    <tbody>{bookings.map((b) => (
-                      <tr key={b.id} className={b.status === "cancelled" ? "off" : undefined}>
-                        <td className="nowrap"><b>{time(b.start_at, tz)}</b>–{time(b.end_at, tz)}</td>
-                        <td>{b.service}<small>{b.staff}</small></td>
-                        <td>{b.client ?? "Без имени"}{b.answers.map((a) => <small key={a.question}>{a.question} {a.answer}</small>)}</td>
-                        <td className="num">{money(b.price, b.currency)}</td>
-                        <td className="row-actions">
-                          {b.status === "cancelled" ? <Badge kind="off">отменена</Badge>
-                            : b.start_at * 1000 > Date.now() && <button type="button" className="quiet danger" onClick={() => setCancelling(b)}>Отменить</button>}
-                        </td>
-                      </tr>
-                    ))}</tbody>
-                  </table>
-                </section>
-              ))}
-            </div>
-          );
+          const days = [...new Set(shown.map((b) => localTime(b.start_at, tz).date))].map((day) => [day, shown.filter((b) => localTime(b.start_at, tz).date === day)] as const);
+          if (shown.length === 0) return <section className="card"><Empty title="За эти дни записей нет">Выберите другой период или дождитесь первых клиентов.</Empty></section>;
+          return days.map(([day, bookings]) => (
+            <section className="card" key={day}>
+              <div className="card-head">
+                <h2>{capitalize(longDay(day))}</h2>
+                <span className="muted">{plural(bookings.filter((b) => b.status === "confirmed").length, "запись", "записи", "записей")}</span>
+              </div>
+              <table className="bookings cards-on-phone">
+                <thead><tr><th>Время</th><th>Услуга</th><th>Клиент</th><th className="num">Цена</th><th /></tr></thead>
+                <tbody>{bookings.map((b) => (
+                  <tr key={b.id} className={b.status === "cancelled" ? "off" : undefined}>
+                    <td className="nowrap"><b>{time(b.start_at, tz)}</b>–{time(b.end_at, tz)}</td>
+                    <td>{b.service}<small>{b.staff}</small></td>
+                    <td>{b.client ?? "Без имени"}{b.answers.map((a) => <small key={a.question}>{a.question} {a.answer}</small>)}</td>
+                    <td className="num">{money(b.price, b.currency)}</td>
+                    <td className="row-actions">
+                      {b.status === "cancelled" ? <Badge kind="off">отменена</Badge>
+                        : b.start_at * 1000 > Date.now() && <button type="button" className="quiet danger" onClick={() => setPicked({ booking: b, cancelling: true })}>Отменить</button>}
+                    </td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </section>
+          ));
         }}
       </Loaded>
-      {cancelling && (
-        <Confirm title="Отменить запись?" action="Отменить запись" onClose={() => setCancelling(null)}
-          onConfirm={async () => {
-            const { notified } = await api<{ notified: boolean }>(`/b/${business.id}/bookings/${cancelling.id}/cancel`, "POST");
-            setCancelling(null);
-            toast(notified ? "Запись отменена, клиент получил сообщение." : "Запись отменена. Сообщить клиенту не удалось, свяжитесь с ним сами.");
-            await state.reload();
-          }}>
-          <p>{cancelling.client ?? "Клиент без имени"}, {at(cancelling.start_at, tz, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}, {cancelling.service}, {cancelling.staff}.</p>
-          <p className="muted">Бот сообщит клиенту об отмене в Telegram. Вернуть запись нельзя.</p>
-        </Confirm>
-      )}
+      {picked && <BookingDialog businessId={business.id} tz={tz} booking={picked.booking} cancelling={picked.cancelling} onClose={() => setPicked(null)} onChanged={state.reload} />}
     </>
   );
 }

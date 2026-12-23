@@ -1,7 +1,8 @@
+import { Copy, KeyRound, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { api, type Me, useData } from "../api.ts";
 import { dayMonth } from "../format.ts";
-import { Badge, Confirm, Dialog, Loaded, PageHead, SelectField, TextField, useSubmit, useToast } from "../ui.tsx";
+import { Avatar, Badge, Confirm, Dialog, Empty, Loaded, PageHead, SelectField, SubmitButton, TextField, useSubmit, useToast } from "../ui.tsx";
 
 interface Key { id: number; label: string; business_id: string | null; business: string | null; created_at: number; last_used_at: number | null }
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -13,16 +14,16 @@ export function Keys({ me }: { me: Me }) {
   const toast = useToast();
   return (
     <>
-      <PageHead title="Доступы"><button type="button" className="primary" onClick={() => setAdding(true)}>Выдать доступ</button></PageHead>
+      <PageHead title="Доступы" text="Личные ключи для входа. Организация видит только свой раздел"><button type="button" className="primary" onClick={() => setAdding(true)}><Plus size={18} />Выдать доступ</button></PageHead>
       <Loaded state={state}>
-        {(keys) => keys.length === 0 ? <p className="muted">Кроме главного ключа, доступов нет. Выдайте организации её ключ: она увидит только свой раздел.</p> : (
+        {(keys) => keys.length === 0 ? <section className="card"><Empty title="Пока есть только главный ключ" action={<button type="button" className="primary" onClick={() => setAdding(true)}><KeyRound size={18} />Выдать доступ</button>}>Выдайте организации её ключ: она увидит только свой раздел.</Empty></section> : (
           <section className="card">
             <table className="cards-on-phone">
               <thead><tr><th>Кому</th><th>Что видит</th><th>Последний вход</th><th /></tr></thead>
               <tbody>{keys.map((k) => (
                 <tr key={k.id}>
-                  <td>{k.label}</td>
-                  <td>{k.business_id ? k.business : <Badge kind="warn">всю платформу</Badge>}</td>
+                  <td><b style={{ fontWeight: 550 }}>{k.label}</b></td>
+                  <td>{k.business_id ? <span className="with-avatar"><Avatar id={k.business_id} name={k.business ?? ""} size={30} />{k.business}</span> : <Badge kind="warn">всю платформу</Badge>}</td>
                   <td className="muted">{k.last_used_at ? dayMonth(k.last_used_at, TZ) : "ещё не входил"}</td>
                   <td className="row-actions"><button type="button" className="quiet danger" onClick={() => setRevoking(k)}>Отозвать</button></td>
                 </tr>
@@ -64,7 +65,7 @@ function NewKey({ me, onClose }: { me: Me; onClose: () => void }) {
           <code className="secret">{key}</code>
         </div>
         <footer>
-          <button type="button" onClick={() => navigator.clipboard.writeText(key).then(() => toast("Ключ скопирован."), () => toast("Скопируйте ключ вручную."))}>Скопировать</button>
+          <button type="button" onClick={() => navigator.clipboard.writeText(key).then(() => toast("Ключ скопирован."), () => toast("Скопируйте ключ вручную."))}><Copy size={17} />Скопировать</button>
           <button type="button" className="primary" onClick={onClose}>Готово</button>
         </footer>
       </Dialog>
@@ -81,7 +82,7 @@ function NewKey({ me, onClose }: { me: Me; onClose: () => void }) {
         </div>
         <footer>
           <button type="button" onClick={onClose}>Не выдавать</button>
-          <button className="primary" disabled={busy}>Создать ключ</button>
+          <SubmitButton busy={busy}>Создать ключ</SubmitButton>
         </footer>
       </form>
     </Dialog>

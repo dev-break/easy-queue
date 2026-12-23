@@ -1,8 +1,9 @@
-import { type FormEvent, useState } from "react";
+import { CalendarOff, Plus, Trash2, X } from "lucide-react";
+import { type CSSProperties, type FormEvent, useState } from "react";
 import { api, type Service, type Shift, type Staff, useData } from "../api.ts";
-import { dateIn, dayMonth, minToTime, plural, timeToMin, WEEKDAYS } from "../format.ts";
+import { dateIn, dayMonth, minToTime, plural, timeToMin, WEEKDAYS, weekdayOf } from "../format.ts";
 import type { PageProps } from "../main.tsx";
-import { Badge, CheckList, Dialog, Loaded, PageHead, Switch, TextField, useSubmit, useToast } from "../ui.tsx";
+import { Avatar, Badge, CheckList, Dialog, Empty, Loaded, PageHead, SubmitButton, Switch, TextField, useSubmit, useToast } from "../ui.tsx";
 
 const DEFAULT_HOURS: Shift[] = [1, 2, 3, 4, 5].map((weekday) => ({ weekday, start_min: 600, end_min: 1140 }));
 
@@ -29,37 +30,35 @@ export function StaffPage({ business }: PageProps) {
 
   return (
     <>
-      <PageHead title="Сотрудники"><button type="button" className="primary" onClick={() => setEditing("new")}>Добавить сотрудника</button></PageHead>
+      <PageHead title="Сотрудники" text="Графики, из которых бот собирает свободное время"><button type="button" className="primary" onClick={() => setEditing("new")}><Plus size={18} />Добавить</button></PageHead>
       <Loaded state={state}>
-        {(staff) => staff.length === 0 ? <p className="muted">Сотрудников пока нет. Без них бот не сможет предложить время.</p> : (
-          <div className="grid-2">
-            {staff.map((m) => {
-              const hours = describeHours(m.hours);
+        {(staff) => staff.length === 0 ? <section className="card"><Empty title="Сотрудников пока нет" action={<button type="button" className="primary" onClick={() => setEditing("new")}><Plus size={18} />Добавить сотрудника</button>}>Без них бот не сможет предложить время. Сотрудником может быть и кабинет или бокс.</Empty></section> : (
+          <div className="grid-cards">
+            {staff.map((m, i) => {
+              const names = serviceNames(m.service_ids);
               return (
-                <section className="card staff-card" key={m.id}>
+                <section className="card staff-card" key={m.id} style={{ "--i": i } as CSSProperties}>
                   <header>
-                    <h2>{m.name} {!m.active && <Badge kind="off">не работает</Badge>}</h2>
+                    <Avatar id={`s${m.id}`} name={m.name} size={48} round />
+                    <div><h2>{m.name}</h2><small>{m.upcoming > 0 ? plural(m.upcoming, "запись впереди", "записи впереди", "записей впереди") : "записей пока нет"}</small></div>
                     <button type="button" className="quiet" onClick={() => setEditing(m)}>Изменить</button>
                   </header>
-                  <dl>
-                    <div><dt>График</dt><dd>{hours.length > 0 ? hours.map((h) => <div key={h}>{h}</div>) : <Badge kind="warn">не задан, записаться нельзя</Badge>}</dd></div>
-                    <div><dt>Услуги</dt><dd>{serviceNames(m.service_ids).join(", ") || <Badge kind="warn">не выбраны</Badge>}</dd></div>
-                    <div><dt>Предстоящие записи</dt><dd>{m.upcoming}</dd></div>
-                    <div>
-                      <dt>Отсутствие</dt>
-                      {m.time_off.map((o) => (
-                        <dd key={o.id}>
-                          {dayMonth(o.start_at, business.timezone)} – {dayMonth(o.end_at, business.timezone)}
-                          <button type="button" className="quiet danger" onClick={async () => {
-                            try { await api(`/b/${business.id}/time-off/${o.id}`, "DELETE"); toast("Отсутствие убрано, время снова доступно."); }
-                            catch (e) { toast((e as Error).message); }
-                            await state.reload();
-                          }}>Убрать</button>
-                        </dd>
-                      ))}
-                      <dd><button type="button" className="quiet" style={{ marginLeft: -8 }} onClick={() => setAway(m)}>Добавить отсутствие</button></dd>
+                  {!m.active && <div><Badge kind="off">не принимает записи</Badge></div>}
+                  {m.hours.length > 0
+                    ? <><WeekStrip hours={m.hours} today={weekdayOf(dateIn(business.timezone))} /><p className="muted" style={{ fontSize: 14 }}>{describeHours(m.hours).join("; ")}</p></>
+                    : <div><Badge kind="warn">график не задан, записаться нельзя</Badge></div>}
+                  {names.length > 0 ? <div className="chips">{names.map((n) => <span className="chip" key={n}>{n}</span>)}</div> : services.data && <div><Badge kind="warn">услуги не выбраны</Badge></div>}
+                  {m.time_off.map((o) => (
+                    <div className="away-row" key={o.id}>
+                      <span><CalendarOff size={16} style={{ verticalAlign: "-3px", color: "var(--muted)" }} /> {dayMonth(o.start_at, business.timezone)} – {dayMonth(o.end_at, business.timezone)}</span>
+                      <button type="button" className="icon" aria-label="Убрать отсутствие" onClick={async () => {
+                        try { await api(`/b/${business.id}/time-off/${o.id}`, "DELETE"); toast("Отсутствие убрано, время снова доступно."); }
+                        catch (e) { toast((e as Error).message); }
+                        await state.reload();
+                      }}><Trash2 size={17} /></button>
                     </div>
-                  </dl>
+                  ))}
+                  <div style={{ marginLeft: -10 }}><button type="button" className="quiet" onClick={() => setAway(m)}><CalendarOff size={16} />Добавить отсутствие</button></div>
                 </section>
               );
             })}
@@ -75,6 +74,26 @@ export function StaffPage({ business }: PageProps) {
           onClose={() => setAway(null)} onSaved={() => { setAway(null); void state.reload(); }} />
       )}
     </>
+  );
+}
+
+/** Неделя одним взглядом: столбик на день, закрашены рабочие часы между 7:00 и 23:00. */
+function WeekStrip({ hours, today }: { hours: Shift[]; today: number }) {
+  const from = 7 * 60, span = 16 * 60;
+  const pct = (m: number) => Math.min(100, Math.max(0, ((m - from) / span) * 100));
+  return (
+    <div className="week-strip" aria-hidden>
+      {WEEKDAYS.map((label, d) => (
+        <div key={label} className={d + 1 === today ? "today" : undefined}>
+          <div className="day">
+            {hours.filter((h) => h.weekday === d + 1).map((h) => (
+              <i key={h.start_min} style={{ top: `${pct(h.start_min)}%`, height: `${pct(h.end_min) - pct(h.start_min)}%`, "--d": d } as CSSProperties} />
+            ))}
+          </div>
+          {label}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -105,13 +124,13 @@ function StaffDialog(props: { businessId: string; member: Staff | null; services
           <WeekEditor hours={hours} onChange={setHours} error={hoursError} />
           <Switch label="Принимает записи" checked={active} onChange={setActive} />
           {member && member.upcoming > 0 && (
-            <p className="notice">У сотрудника {plural(member.upcoming, "предстоящая запись", "предстоящие записи", "предстоящих записей")}. Изменения их не затронут, при необходимости отмените их в разделе «Записи».</p>
+            <p className="notice" style={{ display: "block" }}>У сотрудника {plural(member.upcoming, "предстоящая запись", "предстоящие записи", "предстоящих записей")}. Изменения их не затронут, при необходимости отмените их в разделе «Записи».</p>
           )}
           {error && !hoursError && <p className="error-text" role="alert">{error}</p>}
         </div>
         <footer>
           <button type="button" onClick={props.onClose}>Не сохранять</button>
-          <button className="primary" disabled={busy}>Сохранить</button>
+          <SubmitButton busy={busy}>Сохранить</SubmitButton>
         </footer>
       </form>
     </Dialog>
@@ -139,11 +158,11 @@ function WeekEditor({ hours, onChange, error }: { hours: Shift[]; onChange: (h: 
               <div className="shifts">
                 {shifts.length === 0 && <span className="muted">выходной</span>}
                 {shifts.map((s, j) => (
-                  <span className="shift" key={j}>
+                  <span className="shift-edit" key={j}>
                     <input type="time" required aria-label={`${label}: начало`} value={minToTime(s.start_min)} onChange={(e) => update(s, { start_min: timeToMin(e.target.value) })} />
                     –
                     <input type="time" required aria-label={`${label}: конец`} value={minToTime(s.end_min % 1440)} onChange={(e) => update(s, { end_min: timeToMin(e.target.value, true) })} />
-                    <button type="button" className="icon" aria-label={`${label}: убрать интервал`} onClick={() => onChange(hours.filter((h) => h !== s))}>✕</button>
+                    <button type="button" className="icon" aria-label={`${label}: убрать интервал`} onClick={() => onChange(hours.filter((h) => h !== s))}><X size={18} /></button>
                   </span>
                 ))}
                 <button type="button" className="quiet" onClick={() => add(i + 1)}>{shifts.length === 0 ? "Добавить смену" : "Ещё интервал"}</button>
@@ -192,7 +211,7 @@ function TimeOffDialog(props: { businessId: string; member: Staff; today: string
         </div>
         <footer>
           <button type="button" onClick={props.onClose}>Не добавлять</button>
-          <button className="primary" disabled={busy || !from || !to}>Добавить</button>
+          <SubmitButton busy={busy} disabled={!from || !to}>Добавить</SubmitButton>
         </footer>
       </form>
     </Dialog>

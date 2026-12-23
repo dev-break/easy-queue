@@ -1,8 +1,9 @@
+import { Clock, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { api, type Service, type Staff, useData } from "../api.ts";
 import { money, plural } from "../format.ts";
 import type { PageProps } from "../main.tsx";
-import { Badge, CheckList, Dialog, Loaded, NumberField, PageHead, SelectField, Switch, TextField, useSubmit, useToast } from "../ui.tsx";
+import { Avatar, Badge, CheckList, Dialog, Empty, Loaded, NumberField, PageHead, SelectField, SubmitButton, Switch, TextField, useSubmit, useToast } from "../ui.tsx";
 
 type Draft = Omit<Service, "id" | "upcoming" | "price" | "duration_min"> & { price: number | null; duration_min: number | null };
 const CURRENCIES = [["KZT", "₸ тенге"], ["UZS", "сум"], ["KGS", "сом"], ["TJS", "сомони"], ["USD", "$ доллар"]] as const;
@@ -15,20 +16,20 @@ export function Services({ business }: PageProps) {
 
   return (
     <>
-      <PageHead title="Услуги"><button type="button" className="primary" onClick={() => setEditing("new")}>Добавить услугу</button></PageHead>
+      <PageHead title="Услуги" text="Бот показывает их клиентам и берёт отсюда цены"><button type="button" className="primary" onClick={() => setEditing("new")}><Plus size={18} />Добавить</button></PageHead>
       <Loaded state={state}>
-        {(services) => services.length === 0 ? <p className="muted">Услуг пока нет. Добавьте первую, и бот начнёт её предлагать.</p> : (
+        {(services) => services.length === 0 ? <section className="card"><Empty title="Услуг пока нет" action={<button type="button" className="primary" onClick={() => setEditing("new")}><Plus size={18} />Добавить услугу</button>}>Добавьте первую, и бот начнёт её предлагать.</Empty></section> : (
           <section className="card">
             <table className="cards-on-phone">
               <thead><tr><th>Название</th><th>Кто выполняет</th><th className="num">Время</th><th className="num">Цена</th><th /></tr></thead>
               <tbody>{services.map((s) => {
-                const names = s.staff_ids.map(staffName).filter((m) => m?.active).map((m) => m!.name);
+                const members = s.staff_ids.map(staffName).filter((m) => m?.active).map((m) => m!);
                 return (
                   <tr key={s.id} className={s.active ? undefined : "off"}>
-                    <td>{s.name_ru} {!s.active && <Badge kind="off">скрыта</Badge>}<small>{[s.name_kk, s.name_uz, s.name_en].filter(Boolean).join(" · ")}</small></td>
-                    <td>{names.length > 0 ? names.join(", ") : staff.data && <Badge kind="warn">никто, записаться нельзя</Badge>}</td>
-                    <td className="num">{s.duration_min} мин</td>
-                    <td className="num">{money(s.price, s.currency)}</td>
+                    <td><b style={{ fontWeight: 550 }}>{s.name_ru}</b> {!s.active && <Badge kind="off">скрыта</Badge>}<small>{[s.name_kk, s.name_uz, s.name_en].filter(Boolean).join(" · ")}</small></td>
+                    <td>{members.length > 0 ? <div className="with-avatar"><span className="avatars">{members.slice(0, 4).map((m) => <Avatar key={m.id} id={`s${m.id}`} name={m.name} size={30} round />)}</span>{members.map((m) => m.name).join(", ")}</div> : staff.data && <Badge kind="warn">никто, записаться нельзя</Badge>}</td>
+                    <td className="num"><Clock size={14} style={{ verticalAlign: "-2px", color: "var(--muted)" }} /> {s.duration_min} мин</td>
+                    <td className="num"><b>{s.price === 0 ? "бесплатно" : money(s.price, s.currency)}</b></td>
                     <td className="row-actions"><button type="button" className="quiet" onClick={() => setEditing(s)}>Изменить</button></td>
                   </tr>
                 );
@@ -67,7 +68,7 @@ function ServiceDialog(props: { businessId: string; service: Service | null; sta
     <Dialog title={service ? "Услуга" : "Новая услуга"} onClose={props.onClose} wide>
       <form onSubmit={onSubmit}>
         <div className="dialog-body">
-          <div className="cols">
+          <div className="cols two">
             <TextField label="Название на русском" value={draft.name_ru} onChange={(v) => set({ name_ru: v })} error={fields.name_ru} autoFocus={!service} />
             <TextField label="На казахском" value={draft.name_kk ?? ""} onChange={(v) => set({ name_kk: v })} error={fields.name_kk} />
             <TextField label="На узбекском" value={draft.name_uz ?? ""} onChange={(v) => set({ name_uz: v })} error={fields.name_uz} />
@@ -83,13 +84,13 @@ function ServiceDialog(props: { businessId: string; service: Service | null; sta
             options={props.staff.filter((s) => s.active || draft.staff_ids.includes(s.id))} empty="Сотрудников пока нет. Их можно добавить позже." />
           <Switch label="Доступна для записи" checked={draft.active} onChange={(v) => set({ active: v })} />
           {service && service.upcoming > 0 && (
-            <p className="notice">На эту услугу уже есть {plural(service.upcoming, "запись", "записи", "записей")}. Они сохранятся с прежними ценой и временем.</p>
+            <p className="notice" style={{ display: "block" }}>На эту услугу уже есть {plural(service.upcoming, "запись", "записи", "записей")}. Они сохранятся с прежними ценой и временем.</p>
           )}
           {error && <p className="error-text" role="alert">{error}</p>}
         </div>
         <footer>
           <button type="button" onClick={props.onClose}>Не сохранять</button>
-          <button className="primary" disabled={busy}>Сохранить</button>
+          <SubmitButton busy={busy}>Сохранить</SubmitButton>
         </footer>
       </form>
     </Dialog>

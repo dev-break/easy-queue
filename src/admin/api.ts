@@ -269,6 +269,8 @@ function businessApi(overrides: AdminOverrides): Hono<AdminEnv> {
       api_key_hint: ownKey,
       own_model: business.llm_model,
       shared_model: shared.model,
+      // Хватает ли ключей, чтобы бот понимал свободный текст.
+      model_ready: shared.enabled && Boolean(ownKey ?? (await secretHint(c.env, PLATFORM, "llm_api_key"))),
       service: new URL(c.env.LLM_BASE_URL).host,
     });
   });
