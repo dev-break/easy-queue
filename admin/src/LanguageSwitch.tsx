@@ -17,7 +17,7 @@ export function LanguageSwitch({ up = false }: { up?: boolean }) {
   }, [open]);
   const name = LANGUAGES.find(([id]) => id === locale)![1];
   return (
-    <div ref={box} className={up ? "language up" : "language"}>
+    <div ref={box} className={up ? "language above" : "language"}>
       <button type="button" className={up ? "icon" : "quiet"} aria-label={`${tr("Язык")}: ${name}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>
         <Languages size={18} />{!up && name}
       </button>
