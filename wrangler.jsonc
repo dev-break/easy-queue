@@ -1,0 +1,41 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "easyqueue-assistant",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Идентификаторы подставьте после `wrangler d1 create` и `wrangler kv namespace create` (docs/SETUP.md).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "easyqueue",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [{ "binding": "KV", "id": "00000000000000000000000000000000" }],
+  // Админка: npm run build:admin. Файлы отдаются по /admin/, остальные адреса обрабатывает воркер.
+  "assets": { "directory": "dist/client" },
+  // Раз в сутки удаляются служебные записи с истёкшим сроком хранения.
+  "triggers": { "crons": ["15 21 * * *"] },
+  "observability": { "enabled": true },
+  "vars": {
+    // Начальные значения. Модель, лимиты и выключатель меняются в админке.
+    // openai-compatible | none (только кнопки и ключевые слова)
+    "LLM_PROVIDER": "openai-compatible",
+    // Любой сервис с методом /chat/completions: OpenRouter, свой сервер vLLM и т. п.
+    "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+    "LLM_MODEL": "anthropic/claude-haiku-5.5",
+    // Дополнительные поля запроса. Для OpenRouter: только провайдеры, которые не собирают данные
+    // и поддерживают JSON-схему.
+    "LLM_EXTRA_BODY": "{\"provider\":{\"data_collection\":\"deny\",\"require_parameters\":true},\"reasoning\":{\"effort\":\"low\"}}",
+    "LLM_TIMEOUT_MS": "8000",
+    "LLM_DAILY_LIMIT_PER_CLIENT": "40",
+    "LLM_DAILY_LIMIT_PER_BUSINESS": "1000",
+    // Нужен только за своим прокси. В Cloudflare оставьте пустым.
+    "PUBLIC_URL": "",
+    "TELEGRAM_API_BASE": "https://api.telegram.org"
+  }
+  // Секреты (wrangler secret put): ENCRYPTION_KEY, ADMIN_KEY.
+  // Токены ботов и API-ключи задаются в админке.
+}

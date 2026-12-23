@@ -1,0 +1,33 @@
+# Демо без настоящего Telegram, в рабочей установке не используется:
+#   docker compose -f compose.demo.yaml up --build
+# Ключи здесь общеизвестные, поэтому порты открыты только для этой машины.
+name: easyqueue-demo
+
+services:
+  app:
+    build: .
+    environment:
+      ENCRYPTION_KEY: demo-only-encryption-key-0123456789
+      ADMIN_KEY: demo-only-admin-key-0123456789
+      SEED_DEMO: "true"
+      TELEGRAM_API_BASE: http://tgfake:18790
+      DEMO_BOT_TOKEN: "7000000001:DEMO-TOKEN"
+      # По этому адресу tgfake отправляет сообщения боту внутри сети Compose.
+      PUBLIC_URL: http://app:8787
+      # Необязательно: ключ OpenRouter, чтобы бот понимал свободный текст.
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    depends_on:
+      - tgfake
+    volumes:
+      - data:/data
+    ports:
+      - "127.0.0.1:${APP_PORT:-8787}:8787"
+
+  tgfake:
+    image: ghcr.io/evilfreelancer/tgfake:1.8.0
+    command: ["--allow-http-webhook", "--bot-name", "EasyQueue"]
+    ports:
+      - "127.0.0.1:${TGFAKE_PORT:-18790}:18790"
+
+volumes:
+  data:

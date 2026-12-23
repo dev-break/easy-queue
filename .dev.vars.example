@@ -1,0 +1,4 @@
+# Скопируйте в .dev.vars. Файл .dev.vars не должен попадать в репозиторий.
+# Нужен только локально: стенд сохранит этот ключ в админку, а npm run eval:nlu использует его напрямую.
+# Ключ OpenRouter: https://openrouter.ai/keys
+LLM_API_KEY=

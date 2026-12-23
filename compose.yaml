@@ -1,0 +1,20 @@
+# Рабочая установка на своём сервере. Этот же файл использует Coolify.
+# Порт наружу открывает compose.override.yaml: обычный `docker compose up` подхватывает его сам,
+# а Coolify направляет домен прямо в контейнер, и там override не нужен.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      ADMIN_KEY: ${ADMIN_KEY:?}
+      # Публичный адрес с https. Coolify подставит домен сервиса app сам.
+      PUBLIC_URL: ${PUBLIC_URL:-${SERVICE_URL_APP:-}}
+      SEED_DEMO: ${SEED_DEMO:-false}
+    volumes:
+      - data:/data
+    expose:
+      - "8787"
+
+volumes:
+  data:
